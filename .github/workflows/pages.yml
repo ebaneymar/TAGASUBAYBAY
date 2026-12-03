@@ -39,7 +39,9 @@ jobs:
       - name: Update the published files
         run: |
           touch dist/.nojekyll
-          rsync -a --delete --exclude='.git' dist/ published/
+          rsync -a --checksum --delete --exclude='.git' dist/ published/
+          cmp dist/version.json published/version.json
+          cmp dist/sw.js published/sw.js
           git -C published add --all
           if ! git -C published diff --cached --quiet; then
             git -C published -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish reading tracker from ${GITHUB_SHA::7}"
