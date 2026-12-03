@@ -52,7 +52,7 @@ npm start
 
 On Windows, `npm run pack:win` builds the installer and portable ZIP. GitHub Actions runs the core tests, builds both formats, and launches the packaged app with `--smoke-test` before publishing versioned releases. Release assets include `latest.yml` and blockmap metadata for `electron-updater`.
 
-The Pages workflow runs the tests, builds the website, and publishes `dist/` when web changes reach `main`. For a new repository, select **Settings → Pages → Build and deployment → Source → GitHub Actions**.
+The Pages workflow runs the tests, copies the built website to the `gh-pages` branch, and requests a Pages build when web changes reach `main`. The publishing source in **Settings → Pages** is **Deploy from a branch → gh-pages → /(root)**.
 
 ## Release a new version
 
