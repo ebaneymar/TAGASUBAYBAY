@@ -1,5 +1,5 @@
-const CACHE = 'tagasubaybay-1.1.0-cb1d369f17d3';
-const FILES = ['./', './index.html', './style.css', './app.js', './core.js', './data.js', './manifest.webmanifest', './assets/icon.svg', './assets/reading-garden.svg', './assets/icon-192.png', './assets/icon-512.png', './assets/icon-maskable.png', './version.json'];
+const CACHE = 'tagasubaybay-1.2.0-aae2163fc779';
+const FILES = ['./', './index.html', './style.css', './app.js', './core.js', './data.js', './reports.js', './vendor/pdfmake.min.js', './vendor/vfs_fonts.js', './vendor/docx.js', './vendor/exceljs.min.js', './manifest.webmanifest', './assets/icon.svg', './assets/reading-garden.svg', './assets/icon-192.png', './assets/icon-512.png', './assets/icon-maskable.png', './version.json'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES))); });
 // Wait for a deliberate update action. An open assessment must not reload.
 self.addEventListener('message', event => { if (event.data === 'ACTIVATE_UPDATE') self.skipWaiting(); });
