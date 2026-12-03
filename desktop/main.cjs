@@ -113,6 +113,20 @@ app.whenReady().then(async () => {
           await new Promise(resolve => setTimeout(resolve, 100));
         }
         if (!ready) throw new Error('The packaged reading app did not become ready.');
+        const formats = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const reports = await import(new URL('./reports.js', location.href).href);
+          const report = reports.buildStudentReport({ id: 'smoke', name: 'Test Reader' }, '', [], 'Both');
+          const checked = [];
+          for (const format of ['pdf', 'docx', 'xlsx']) {
+            const blob = await reports.downloadContent(report, format);
+            const header = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+            const expected = format === 'pdf' ? [37, 80] : [80, 75];
+            if (blob.size < 500 || !expected.every((byte, i) => header[i] === byte)) throw new Error('Invalid packaged ' + format + ' report.');
+            checked.push(format);
+          }
+          return checked.join(', ');
+        })()`);
+        console.log('Packaged offline report writers:', formats);
         console.log('TAGASUBAYBAY_SMOKE_OK'); app.exit(0);
       } catch (error) { console.error(error.message); app.exit(1); }
     });

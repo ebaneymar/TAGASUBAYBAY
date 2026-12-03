@@ -12,13 +12,28 @@ Download the latest **TAGASUBAYBAY-Setup-…-x64.exe** from [GitHub Releases](ht
 
 The ZIP is a portable alternative. Extract the whole folder and open **TAGASUBAYBAY.exe**. Keep the resources folder and supporting DLLs beside it.
 
-**One line per student** is the default. Each nonblank row is one turn. Names and lines repeat in roster order until everyone has a turn and every line is covered. Both the teacher and learner displays show **Now reading** and **Up next**, including the next assigned line.
+## Run a reading session
 
-Start the timer with **Space**. Tap a word or press **↑** to count an error. **Save & next** or **→** saves a completed line directly to that learner’s history. **↓** opens attendance. **Z** undoes a mark and **S** records a self-correction. Extra controls for partial reads, notes, and restarting are under **More reading tools**.
+**One line per student** is the default. Each nonblank row is one turn. Readers and lines rotate in order until everyone has read and every line is covered. The presentation shows one word at a time, the current and next readers, elapsed time, and the current reader’s correct-word count.
 
-Choose **Whole passage** in Start for individual assessment and comprehension. Find English and Filipino reading turns under **Student Progress**. **Settings** opens app updates, roster management, passages, class reports, and backups.
+| Key | Action |
+| --- | --- |
+| Left arrow | Mark the word correct and advance |
+| Right arrow | Mark the word incorrect and advance |
+| Up arrow | Mark the word as not read properly and advance |
+| Space | Pause or resume the timer |
+| Z | Undo the previous mark in the current turn |
+| Down arrow | Open attendance or skip options |
 
-For unfinished reading, select the last word reached before saving. Comprehension questions can be correct, incorrect, or not asked. Task scores and the reading profile are teacher-entered fields.
+Five words take five scoring presses. The last mark saves the line and brings up the next reader. Open **Controls** for touch buttons, early finish, or a separate learner display. Scoring keys also work on that display. An interrupted session resumes on the same word with the timer paused.
+
+Choose **Whole passage** and **Assessment** to record comprehension and observations after reading. For full-passage annotation, choose **Full text with teacher marking** under **Timer and assessment options**. This view includes its own shortcut guide.
+
+## Student progress and reports
+
+Open **Student Progress**, select a learner, then choose **Filipino** or **English**. **Missed-word practice** collects words marked incorrect or not read properly. Practice opens those words for the same learner. A correct response in that practice clears the word from the assignment. The original reading result stays in the history.
+
+**Download report** creates a PDF for printing, an editable Word document (.docx), or an Excel workbook (.xlsx). Select one language or both. Reports include timed reading history, word-level marks, and outstanding practice. Excel has separate sheets for the learner summary, reading turns, word results, and practice tasks. Earlier full-text records include their original totals and any individual errors the teacher recorded. Report generation runs on the device.
 
 ## Data and updates
 
@@ -31,13 +46,13 @@ Desktop records are stored in Electron's per-user application data directory, ou
 ## Reading scores
 
 - Words are whitespace-separated items. Hyphenated words remain one item. The source text is preserved.
-- A located word error counts once. Linking an unlocated keyboard error to a word consumes that existing error rather than adding another. Self-corrected events are retained but do not count as errors.
+- In full-text mode, a located word error counts once. Linking an unlocated keyboard error to a word consumes that existing error rather than adding another. Self-corrected events are retained but do not count as errors.
 - Attempted-word accuracy = correct attempted words / words attempted.
 - Whole-passage correct share = correct attempted words / full passage words.
 - CWPM = correct attempted words × 60 / elapsed seconds.
 - Unreached words are shown separately. This tracker does not silently turn them into word-reading errors.
 - Absent, unable, and not-yet-assessed records do not receive a reading rate or accuracy score.
-- Comparisons require the same learner, exact passage, language, mode, assistance flag, and time limit. Official text difficulty, test administration, and any official CRLA interpretation remain with the teacher and chosen tool/version.
+- Comparisons require the same learner, exact passage, language, mode, scoring display, assistance flag, and time limit. Official text difficulty, test administration, and any official CRLA interpretation remain with the teacher and chosen tool/version.
 
 Included texts are original practice content. They are not a copy of an official CRLA test. English and Filipino results are kept separate. The optional expression rating is a teacher observation, not a validated CRLA scoring rubric.
 

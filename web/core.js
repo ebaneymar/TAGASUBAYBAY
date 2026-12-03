@@ -1,4 +1,4 @@
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 export const SCHEMA = 1;
 export const uid = () => globalThis.crypto?.randomUUID?.() || `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const wordsOf = text => String(text || '').trim().split(/\s+/u).filter(Boolean);
@@ -23,7 +23,7 @@ export function readingQueue(students, lesson, classId, pairing) {
   });
 }
 
-export const cleanWord = word => String(word).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').toLocaleLowerCase();
+export const cleanWord = word => String(word).normalize('NFC').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').toLocaleLowerCase();
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const fmtTime = ms => {
   const tenths = Math.round(Math.max(0, ms) / 100);
@@ -37,16 +37,65 @@ export const fingerprint = text => {
   return (hash >>> 0).toString(16);
 };
 
+export const WORD_RESULTS = ['correct', 'incorrect', 'missed'];
+export const wordResultLabel = outcome => ({ correct: 'Correct', incorrect: 'Incorrect', missed: 'Not read properly' }[outcome] || 'Not scored');
+
+export function markNextWord(attempt, outcome) {
+  if (!WORD_RESULTS.includes(outcome) || !Array.isArray(attempt.wordMarks)) return false;
+  const index = attempt.wordMarks.length;
+  if (index >= wordsOf(attempt.text).length) return false;
+  attempt.wordMarks.push(outcome);
+  if (outcome !== 'correct') attempt.errors.push({ id: uid(), index, type: outcome === 'missed' ? 'not_read_properly' : 'misread', corrected: false });
+  attempt.lastWordIndex = index;
+  attempt.noWordsRead = false;
+  return true;
+}
+
+export function undoLastWord(attempt) {
+  if (!attempt.wordMarks?.length) return false;
+  const index = attempt.wordMarks.length - 1;
+  attempt.wordMarks.pop();
+  attempt.errors = attempt.errors.filter(err => err.index !== index);
+  attempt.lastWordIndex = index - 1;
+  return true;
+}
+
+export function readingTasks(attempts) {
+  const tasks = new Map();
+  const ordered = attempts.filter(a => !nonReading(a.status)).sort((a,b) => new Date(a.date) - new Date(b.date));
+  for (const a of ordered) {
+    const key = JSON.stringify([a.studentId, a.language]);
+    if (!tasks.has(key)) tasks.set(key, { studentId: a.studentId, language: a.language, words: new Set() });
+    const pending = tasks.get(key).words, words = wordsOf(a.text);
+    if (Array.isArray(a.wordMarks)) {
+      a.wordMarks.forEach((outcome, i) => {
+        const word = cleanWord(words[i] || '');
+        if (!word) return;
+        if (outcome === 'incorrect' || outcome === 'missed') pending.add(word);
+        else if (a.taskPractice) pending.delete(word);
+      });
+    } else {
+      for (const err of a.errors || []) {
+        if (err.corrected || !Number.isInteger(err.index) || (a.status !== 'completed' && err.index > (a.lastWordIndex ?? -1))) continue;
+        const word = cleanWord(words[err.index] || '');
+        if (word) pending.add(word);
+      }
+    }
+  }
+  return [...tasks.values()].filter(t => t.words.size).map(t => ({ ...t, words: [...t.words] }));
+}
+
 // A passage word is scored once. Self-corrections remain in the record but
 // do not count as errors. Unlocated keyboard errors are counted separately.
 export function metrics(attempt) {
   const total = wordsOf(attempt.text).length;
   if (nonReading(attempt.status)) return { total, attempted: 0, errors: null, correct: null, accuracy: null, passageAccuracy: null, wcpm: null, wpm: null, coverage: 0, unreached: total, selfCorrections: 0 };
-  const attempted = attempt.status === 'completed' ? total : Math.min(total, Math.max(0, Number(attempt.lastWordIndex ?? -1) + 1));
+  const marked = Array.isArray(attempt.wordMarks);
+  const attempted = marked ? attempt.wordMarks.length : attempt.status === 'completed' ? total : Math.min(total, Math.max(0, Number(attempt.lastWordIndex ?? -1) + 1));
   const events = attempt.errors || [];
   const located = new Set(events.filter(e => !e.corrected && Number.isInteger(e.index) && e.index >= 0 && e.index < attempted).map(e => e.index));
   const unlocated = events.filter(e => !e.corrected && e.index == null).length;
-  const errors = Math.min(attempted, located.size + unlocated);
+  const errors = marked ? attempt.wordMarks.filter(outcome => outcome !== 'correct').length : Math.min(attempted, located.size + unlocated);
   const correct = Math.max(0, attempted - errors);
   const seconds = Math.max(0, Number(attempt.elapsedMs) || 0) / 1000;
   return {
@@ -64,6 +113,7 @@ export function metrics(attempt) {
 export function comparable(a, b) {
   return a.studentId === b.studentId && a.mode === b.mode && a.language === b.language
     && String(a.text).normalize('NFC') === String(b.text).normalize('NFC')
+    && Array.isArray(a.wordMarks) === Array.isArray(b.wordMarks)
     && a.level === b.level && (a.toolVersion || '') === (b.toolVersion || '')
     && (Number(a.limitSeconds) || 0) === (Number(b.limitSeconds) || 0)
     && Boolean(a.assisted) === Boolean(b.assisted)
@@ -139,6 +189,7 @@ export function validateBackup(value) {
     attemptIds.add(a.id);
     if (!Number.isFinite(a.elapsedMs) || a.elapsedMs < 0 || a.elapsedMs > 86400000 || !Array.isArray(a.errors) || a.errors.length > 30000 || !Array.isArray(a.answers) || !Array.isArray(a.questions)) fail();
     const wordCount = wordsOf(a.text).length;
+    if (a.wordMarks !== undefined && (!Array.isArray(a.wordMarks) || a.wordMarks.length > wordCount || a.wordMarks.some(x => !WORD_RESULTS.includes(x)) || (a.status === 'completed' && a.wordMarks.length !== wordCount) || (nonReading(a.status) && a.wordMarks.length))) fail();
     if (a.lastWordIndex != null && (!Number.isInteger(a.lastWordIndex) || a.lastWordIndex < -1 || a.lastWordIndex >= wordCount)) fail();
     if (a.errors.some(e => !e || !str(e.id) || !(e.index == null || Number.isInteger(e.index) && e.index >= 0 && e.index < wordCount) || typeof e.corrected !== 'boolean')) fail();
     if (a.answers.length !== a.questions.length || a.answers.some(x => x !== null && x !== true && x !== false)) fail();

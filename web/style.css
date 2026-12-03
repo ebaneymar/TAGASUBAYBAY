@@ -120,3 +120,41 @@ svg{width:20px;height:20px;flex-shrink:0;vertical-align:middle}
   .app-bar, .turn-buttons, .minor-controls { display: none !important; }
   .app-content { max-width: none; padding: 0; }
 }
+
+/* One-word presentation for a classroom screen or a teacher's tablet. */
+.focus-shell, .focus-board { background: #fffefa; color: #163b32; }
+.focus-board { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+.focus-head { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.35fr) minmax(8rem, .8fr) minmax(7rem, .65fr); border-bottom: 1px solid #d6e2da; background: #eff5ef; padding: clamp(12px, 2.8vw, 30px) clamp(18px, 5vw, 82px); gap: clamp(12px, 3vw, 42px); }
+.focus-head > div { display: grid; align-content: start; gap: 3px; }
+.focus-head span, .word-position { color: #50675b; font-size: clamp(.78rem, 1.55vw, 1.05rem); }
+.focus-head strong { font-size: clamp(1.08rem, 2.6vw, 2rem); line-height: 1.16; overflow-wrap: anywhere; }
+.focus-head .focus-next strong { color: #526b60; font-weight: 600; }
+.focus-time, .focus-count { font-variant-numeric: tabular-nums; }
+.focus-middle { flex: 1; display: grid; align-content: center; justify-items: center; text-align: center; gap: clamp(8px, 2vw, 24px); padding: clamp(20px, 5vw, 65px) 3vw; }
+.focus-word { max-width: 100%; color: #133e34; font: 650 clamp(3.6rem, 12.5vw, 10.5rem)/1.15 "Century Gothic", "Trebuchet MS", Arial, sans-serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.word-position { font-variant-numeric: tabular-nums; }
+.word-position strong { color: #82520e; }
+.focus-dock { padding: 8px 18px max(15px, env(safe-area-inset-bottom)); color: #425e50; text-align: center; }
+.focus-dock > summary { width: max-content; margin: 0 auto; cursor: pointer; min-height: 36px; padding: 7px 15px; font-size: .9rem; }
+.word-actions, .word-options { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 7px; }
+.word-options { margin-top: 7px; }
+.score-guide { margin: 10px 0; font-size: .84rem; color: #416052; }
+.profile-tools, .task-card .card-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.profile-tools { margin-bottom: 15px; }
+.profile-tools .tabs { margin: 0; }
+.task-card { background: #f3f8f3; border-color: #c9dbce; margin: 16px 0; }
+.task-card .card-head { margin-bottom: 8px; }
+.task-words { color: #294e3d; line-height: 1.8; overflow-wrap: anywhere; }
+.word-result-list { padding-left: 1.8em; }
+.word-result-list li { padding: 4px; }
+.word-result-list strong { color: #435b4f; margin-left: 8px; font-size: .82rem; }
+@media (max-width: 620px) {
+  .focus-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 18px; }
+  .focus-time, .focus-count { border-top: 1px solid #d6e2da; padding-top: 5px; }
+  .focus-middle { min-height: 25svh; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .focus-head { padding-block: 8px; }
+  .focus-middle { padding-block: 8px; gap: 2px; }
+  .focus-word { font-size: clamp(3rem, 15vh, 6rem); }
+}
