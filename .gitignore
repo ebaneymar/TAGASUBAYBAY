@@ -1,9 +1,0 @@
-node_modules/
-dist/
-release/
-*.log
-*.tmp
-.DS_Store
-.openai/
-Data/
-backups/
