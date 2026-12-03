@@ -1,0 +1,66 @@
+{
+  "name": "tagasubaybay",
+  "productName": "TAGASUBAYBAY",
+  "version": "1.0.0",
+  "description": "An offline reading coach and teacher-led literacy assessment tracker",
+  "author": "TAGASUBAYBAY",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "start": "electron .",
+    "pack:win": "npm run build && electron-builder --win nsis zip --x64 --publish never",
+    "release:win": "npm run build && electron-builder --win nsis zip --x64 --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "ph.tagasubaybay.reading",
+    "productName": "TAGASUBAYBAY",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "web/assets/icon.ico",
+      "artifactName": "TAGASUBAYBAY-${version}-${arch}.${ext}",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "artifactName": "TAGASUBAYBAY-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ebaneymar",
+        "repo": "TAGASUBAYBAY",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
