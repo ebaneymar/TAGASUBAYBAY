@@ -1,4 +1,4 @@
-const CACHE = 'tagasubaybay-1.0.0-cd7f756ccffe';
+const CACHE = 'tagasubaybay-1.1.0-cb1d369f17d3';
 const FILES = ['./', './index.html', './style.css', './app.js', './core.js', './data.js', './manifest.webmanifest', './assets/icon.svg', './assets/reading-garden.svg', './assets/icon-192.png', './assets/icon-512.png', './assets/icon-maskable.png', './version.json'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES))); });
 // Wait for a deliberate update action. An open assessment must not reload.

@@ -1,6 +1,18 @@
 import { VERSION } from './core.js';
 
+export const ENGLISH_LINE_LESSON = {
+  "id": "eng-school-lines",
+  "title": "Our Class Garden",
+  "language": "English",
+  "level": "Pangungusap",
+  "skill": "Reading a sentence aloud",
+  "color": "mint",
+  "text": "Mia brings a small pot to class.\nBen fills it with soft soil.\nAna makes a hole for the seed.\nLeo gives the seed some water.\nSoon a green leaf peeks out.",
+  "questions": []
+};
+
 export const LESSONS = [
+  ENGLISH_LINE_LESSON,
   {
     id: 'fil-bahay', title: 'Mga Salita sa Bahay', language: 'Filipino', level: 'Salita', skill: 'Pagkilala sa mga salita', color: 'mint',
     text: 'bata\nbahay\nmesa\npinto\nbintana\nkusina\nhigaan\nsilya\nlaruan\naklat', questions: []
