@@ -1,7 +1,28 @@
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 export const SCHEMA = 1;
 export const uid = () => globalThis.crypto?.randomUUID?.() || `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const wordsOf = text => String(text || '').trim().split(/\s+/u).filter(Boolean);
+export const linesOf = text => String(text || '').split(/\r\n?|\n/u).map(line => line.trim()).filter(Boolean);
+
+export function readingQueue(students, lesson, classId, pairing) {
+  const lines = linesOf(lesson.text);
+  if (!students.length || !lines.length) return [];
+  const oneLine = pairing === 'lines';
+  const count = oneLine ? Math.max(students.length, lines.length) : students.length;
+  return Array.from({ length: count }, (_, turn) => {
+    const student = students[turn % students.length];
+    const line = turn % lines.length;
+    return {
+      studentId: student.id, studentName: student.name, classId, lessonId: lesson.id,
+      lessonTitle: lesson.title, language: lesson.language,
+      text: oneLine ? lines[line] : lesson.text,
+      level: oneLine && lesson.level === 'Kuwento' ? 'Pangungusap' : lesson.level,
+      questions: oneLine ? [] : structuredClone(lesson.questions),
+      ...(oneLine ? { lineNumber: line + 1, lineCount: lines.length } : {})
+    };
+  });
+}
+
 export const cleanWord = word => String(word).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').toLocaleLowerCase();
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const fmtTime = ms => {

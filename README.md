@@ -4,7 +4,7 @@ An offline reading coach and teacher-led literacy tracker for English and Filipi
 
 ## Open the reading tracker
 
-[Open TAGASUBAYBAY in your browser](https://ebaneymar.github.io/TAGASUBAYBAY/). Choose **Simulan ang Pagbasa** to start a session. Learner records stay in the browser profile on that device. Use **Mga Setting → Backup** to move a class between devices or between the website and the Windows app.
+[Open TAGASUBAYBAY in your browser](https://ebaneymar.github.io/TAGASUBAYBAY/). Choose **Start**, select a class passage or paste your own lines, and choose **Start session**. The home screen also opens **Settings** and **Student Progress**. Learner records stay in the browser profile on that device. Use **Settings → Backup and restore** to move a class between devices or between the website and the Windows app.
 
 ## Use the Windows app
 
@@ -12,7 +12,11 @@ Download the latest **TAGASUBAYBAY-Setup-…-x64.exe** from [GitHub Releases](ht
 
 The ZIP is a portable alternative. Extract the whole folder and open **TAGASUBAYBAY.exe**. Keep the resources folder and supporting DLLs beside it.
 
-Create your class, add a passage, and choose **Simulan ang Pagbasa**. Press **Space** to start/pause, **↑** to count an error, **→** when the passage is complete, and **↓** for absent/unable/not-yet-assessed. Tap individual words to locate errors. **Z** undoes a mark and **S** records a self-correction. **←** opens the previous saved learner record. **R** offers to restart the current unsaved attempt.
+**One line per student** is the default. Each nonblank row is one turn. Names and lines repeat in roster order until everyone has a turn and every line is covered. Both the teacher and learner displays show **Now reading** and **Up next**, including the next assigned line.
+
+Start the timer with **Space**. Tap a word or press **↑** to count an error. **Save & next** or **→** saves a completed line directly to that learner’s history. **↓** opens attendance. **Z** undoes a mark and **S** records a self-correction. Extra controls for partial reads, notes, and restarting are under **More reading tools**.
+
+Choose **Whole passage** in Start for individual assessment and comprehension. Find English and Filipino reading turns under **Student Progress**. **Settings** opens app updates, roster management, passages, class reports, and backups.
 
 For unfinished reading, select the last word reached before saving. Comprehension questions can be correct, incorrect, or not asked. Task scores and the reading profile are teacher-entered fields.
 
@@ -20,7 +24,7 @@ For unfinished reading, select the last word reached before saving. Comprehensio
 
 Desktop records are stored in Electron's per-user application data directory, outside the program files. Writes are serialized and replaced atomically; a previous valid copy is retained. Lesson audio is stored in the app's browser profile. The updater does not package or upload classroom records.
 
-**Settings → Backup** exports records, classes, passages, and lesson audio. Restore adds missing records by stable ID and preserves existing records. Use backup/restore when moving to another laptop. The active unsaved attempt is excluded from an exported backup; it is otherwise autosaved locally and restored paused after a restart.
+**Settings → Backup and restore** exports records, classes, passages, and lesson audio. Restore adds missing records by stable ID and preserves existing records. Use backup/restore when moving to another laptop. The active unsaved attempt is excluded from an exported backup; it is otherwise autosaved locally and restored paused after a restart.
 
 **Settings → Check for Updates → Download Update → Install and restart.** Installation waits until the active session is finished. No embedded GitHub token is used. The release repository must be public for anonymous update checks.
 
