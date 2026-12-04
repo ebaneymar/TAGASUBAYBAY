@@ -132,6 +132,8 @@ svg{width:20px;height:20px;flex-shrink:0;vertical-align:middle}
 .focus-time, .focus-count { font-variant-numeric: tabular-nums; }
 .focus-middle { flex: 1; display: grid; align-content: center; justify-items: center; text-align: center; gap: clamp(8px, 2vw, 24px); padding: clamp(20px, 5vw, 65px) 3vw; }
 .focus-word { max-width: 100%; color: #133e34; font: 650 clamp(3.6rem, 12.5vw, 10.5rem)/1.15 "Century Gothic", "Trebuchet MS", Arial, sans-serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.word-clock { min-height: 44px; padding-inline: 16px; }
+.word-clock kbd { font: inherit; font-size: .76rem; padding: 1px 6px; border: 1px solid currentColor; border-radius: 4px; }
 .word-position { font-variant-numeric: tabular-nums; }
 .word-position strong { color: #82520e; }
 .focus-dock { padding: 8px 18px max(15px, env(safe-area-inset-bottom)); color: #425e50; text-align: center; }
