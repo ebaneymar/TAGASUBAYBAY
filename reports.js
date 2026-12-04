@@ -1,4 +1,4 @@
-import { metrics, comprehension, wordsOf, wordResultLabel, readingTasks, nonReading, fmtTime, statusText } from './core.js';
+import { metrics, comprehension, wordsOf, wordResultLabel, readingTasks, readingDisplay, nonReading, fmtTime, statusText } from './core.js';
 
 const PDF_TYPE = 'application/pdf';
 const EXCEL_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -23,7 +23,7 @@ export function buildStudentReport(student, school, attempts, scope = 'Both', ge
     });
     return { turn: index + 1, date: reportDate.format(new Date(a.date)), language: a.language, title: a.lessonTitle || 'Reading turn', line: a.lineNumber || null, text: a.text,
       mode: a.taskPractice ? 'Missed-word practice' : a.mode === 'assessment' ? 'Assessment' : 'Practice',
-      method: marked ? 'Word by word' : 'Full text', status: reportStatus[a.status] || statusText(a.status),
+      method: readingDisplay(a), status: reportStatus[a.status] || statusText(a.status),
       seconds: absent ? null : a.elapsedMs / 1000, total: m.total, attempted: absent ? null : m.attempted, correct: m.correct, errors: m.errors, accuracy: m.accuracy,
       wcpm: m.wcpm, wordRows, notes: a.notes || '', comprehension: comprehension(a), profile: a.teacherProfile || '', assessmentPeriod: a.period || '', toolVersion: a.toolVersion || '' };
   });
