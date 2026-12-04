@@ -1,5 +1,14 @@
-export const VERSION = '1.2.2';
+export const VERSION = '1.2.3';
 export const SCHEMA = 1;
+export const READING_SIZES = {
+  passage: { key: 'fontSize', min: 18, max: 64, step: 2, initial: 34 },
+  word: { key: 'wordFontSize', min: 24, max: 160, step: 4, initial: 96 }
+};
+export function readingSize(settings, mode) {
+  const range = READING_SIZES[mode];
+  const value = Number(settings?.[range.key]);
+  return Number.isFinite(value) && value > 0 ? Math.min(range.max, Math.max(range.min, Math.round(value))) : range.initial;
+}
 export const uid = () => globalThis.crypto?.randomUUID?.() || `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const wordsOf = text => String(text || '').trim().split(/\s+/u).filter(Boolean);
 export const linesOf = text => String(text || '').split(/\r\n?|\n/u).map(line => line.trim()).filter(Boolean);
@@ -200,5 +209,5 @@ export function validateBackup(value) {
     if (a.answers.length !== a.questions.length || a.answers.some(x => x !== null && x !== true && x !== false)) fail();
   }
   // Restore data, not an imported running session or arbitrary settings.
-  return { ...value, active: null, settings: { ...(value.settings || {}), fontSize: Math.max(24, Math.min(64, Number(value.settings?.fontSize) || 34)) } };
+  return { ...value, active: null, settings: { ...value.settings, fontSize: readingSize(value.settings, 'passage'), wordFontSize: readingSize(value.settings, 'word') } };
 }

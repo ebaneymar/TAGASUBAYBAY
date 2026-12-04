@@ -1,4 +1,4 @@
-import { VERSION } from './core.js';
+import { VERSION, READING_SIZES } from './core.js';
 
 export const ENGLISH_LINE_LESSON = {
   "id": "eng-school-lines",
@@ -68,6 +68,6 @@ export function initialData() {
       { id: 'sample-ana', name: 'Ana Reyes', avatar: 'rabbit' }
     ] }],
     lessons: structuredClone(LESSONS), attempts: [], active: null, pausedSessions: [],
-    settings: { classId: 'sample-class', fontSize: 34, showProjectorTimer: false, sound: true, reducedMotion: false }
+    settings: { classId: 'sample-class', fontSize: READING_SIZES.passage.initial, wordFontSize: READING_SIZES.word.initial, showProjectorTimer: false, sound: true, reducedMotion: false }
   };
 }
