@@ -21,9 +21,11 @@ The ZIP is a portable alternative. Extract the whole folder and open **TAGASUBAY
 | Left arrow | Mark the word correct and advance |
 | Right arrow | Mark the word incorrect and advance |
 | Up arrow | Mark the word as not read properly and advance |
-| Space | Pause or resume the timer |
+| Space | Start the current reader’s timer, then pause or resume it |
 | Z | Undo the previous mark in the current turn |
 | Down arrow | Open attendance or skip options |
+
+The first word appears with the stopwatch at zero. Press **Space** or select **Start timer** when that learner begins. Pausing holds the elapsed time, current word, and score. Every new reader and missed-word practice turn waits for its own start.
 
 Five words take five scoring presses. The last mark saves the line and brings up the next reader. Open **Controls** for touch buttons, early finish, or a separate learner display. Scoring keys also work on that display. An interrupted session resumes on the same word with the timer paused.
 

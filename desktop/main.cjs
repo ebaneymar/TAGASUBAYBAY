@@ -127,6 +127,47 @@ app.whenReady().then(async () => {
           return checked.join(', ');
         })()`);
         console.log('Packaged offline report writers:', formats);
+        await mainWindow.webContents.executeJavaScript(`(async () => {
+          const find = selector => document.querySelector(selector);
+          const press = (key, repeat = false) => window.dispatchEvent(new KeyboardEvent('keydown', {
+            key, code: key === ' ' ? 'Space' : key, repeat, cancelable: true, bubbles: true
+          }));
+          const delay = () => new Promise(resolve => setTimeout(resolve, 200));
+          const expect = (ok, message) => { if (!ok) throw new Error('Reading timer: ' + message); };
+          const expectWord = (word, correct, action) => {
+            expect(find('.focus-word')?.textContent === word, 'unexpected word while expecting ' + word);
+            expect(find('#correctTotal')?.textContent === String(correct), 'incorrect score for ' + word);
+            expect(find('#startPauseButton')?.textContent.includes(action), 'expected ' + action);
+          };
+          find('[data-action=setup]').click();
+          const form = find('#setupForm');
+          form.elements.lessonId.value = 'custom';
+          form.elements.lessonId.dispatchEvent(new Event('change', { bubbles: true }));
+          form.elements.customTitle.value = 'Timer check';
+          form.elements.customText.value = 'isa dalawa\\ntatlo';
+          form.requestSubmit();
+          await delay();
+          press('ArrowRight');
+          expectWord('isa', 0, 'Start timer');
+          expect(find('#timerDisplay').textContent === '00:00.0', 'first reader started automatically');
+          press(' ');
+          await delay();
+          press('ArrowLeft');
+          press(' ');
+          const pausedTime = find('#timerDisplay').textContent;
+          expect(pausedTime !== '00:00.0', 'Space did not start the timer');
+          press(' ', true);
+          press('ArrowRight');
+          await delay();
+          expectWord('dalawa', 1, 'Resume timer');
+          expect(find('#timerDisplay').textContent === pausedTime, 'elapsed time changed during pause');
+          find('#startPauseButton').click();
+          expectWord('dalawa', 1, 'Pause timer');
+          press('ArrowRight');
+          press('ArrowUp');
+          expectWord('tatlo', 0, 'Start timer');
+          expect(find('#timerDisplay').textContent === '00:00.0', 'next reader started automatically');
+        })()`);
         console.log('TAGASUBAYBAY_SMOKE_OK'); app.exit(0);
       } catch (error) { console.error(error.message); app.exit(1); }
     });

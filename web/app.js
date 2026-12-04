@@ -86,7 +86,7 @@ function pauseClock() {
 }
 function startClock() {
   const a = db.active?.attempt;
-  if (!a || db.active.stage !== 'reading') return;
+  if (!a || db.active.stage !== 'reading' || clockAnchor != null) return;
   if (a.limitSeconds && a.elapsedMs >= a.limitSeconds * 1000) return toast('Naabot na ang itinakdang oras. Itala ang huling salitang nabasa.');
   a.started = true; db.active.interrupted = false; clockAnchor = performance.now(); persist(); render();
 }
@@ -132,7 +132,7 @@ function render() {
 }
 function resumeBanner() {
   if (!db.active || ['reading', 'review'].includes(view)) return '';
-  return `<div class="resume-banner"><span>${icon('clock')} May naka-save na sesyon para kay <strong>${e(db.active.attempt.studentName)}</strong>. Naka-pause ang orasan.</span>${btn('Ipagpatuloy', 'resume', 'small soft')}</div>`;
+  return `<div class="resume-banner"><span>${icon('clock')} May naka-save na sesyon para kay <strong>${e(db.active.attempt.studentName)}</strong>. ${db.active.stage === 'reading' && !db.active.attempt.started ? 'Handa nang simulan ang orasan.' : 'Naka-pause ang orasan.'}</span>${btn('Ipagpatuloy', 'resume', 'small soft')}</div>`;
 }
 function dashboard() {
   const c = activeClass(), active = db.active;
@@ -140,7 +140,7 @@ function dashboard() {
     <img class="launch-logo" src="./assets/icon.svg" width="76" height="76" alt="">
     <h1>TAGASUBAYBAY</h1><p class="launch-description">English &amp; Filipino reading tracker</p>
     <p class="launch-class">${e(c?.name || db.school || 'My class')}</p>
-    ${active ? `<p class="paused-turn">Paused session · <strong>${e(active.attempt.studentName)}</strong></p>` : ''}
+    ${active ? `<p class="paused-turn">${active.stage === 'reading' && !active.attempt.started ? 'Ready to read' : 'Saved session'} · <strong>${e(active.attempt.studentName)}</strong></p>` : ''}
     <div class="launch-actions">
       ${btn(`${icon('play')} ${active ? 'Resume reading' : 'Start'}`, active ? 'resume' : 'setup', 'primary large')}
       ${btn(`${icon('settings')} Settings`, 'nav', 'large', 'data-view="settings"')}
@@ -348,7 +348,7 @@ function setupDialog(options = {}) {
     <div id="customPassage" hidden><div class="field"><label for="customTitle">Passage title</label><input id="customTitle" name="customTitle" maxlength="200"></div>
       <div class="field"><label for="customText">Reading text</label><textarea id="customText" name="customText" rows="5" maxlength="30000" placeholder="One reading line per row"></textarea></div></div>
     <p id="setupPreview" class="setup-preview" role="status"></p>
-    <p class="score-guide" id="wordGuide">← Correct · → Incorrect · ↑ Not read properly · Space to pause</p>
+    <p class="score-guide" id="wordGuide">Space starts, pauses, or resumes the timer. ← Correct · → Incorrect · ↑ Not read properly</p>
     <details class="setup-details" id="readerSelection"><summary id="rosterSummary">Readers</summary>
       <div class="field"><label for="setupClass">Class</label><select id="setupClass" name="classId">${db.classes.map(x => `<option value="${e(x.id)}"${x.id === c.id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select></div>
       <div class="row between"><span class="field-label">Readers in order</span>${btn('Select all', 'select-all-students', 'link small')}</div>
@@ -400,31 +400,33 @@ function loadQueueAttempt() {
   const active = db.active, entry = active.queue[active.index];
   active.attempt = { ...entry, ...active.config, id: uid(), date: new Date().toISOString(), elapsedMs: 0, errors: [], answers: entry.questions.map(() => null), status: 'unfinished', lastWordIndex: -1, cursor: -1, started: false, assisted: false, notes: '', teacherProfile: '', task1: '', task2: '', expression: '', noWordsRead: false };
   active.stage = 'reading'; undoStack = []; clockAnchor = null; wordTool = 'error';
-  if (active.config.scoring === 'words') { active.attempt.wordMarks = []; active.attempt.started = true; clockAnchor = performance.now(); }
+  if (active.config.scoring === 'words') active.attempt.wordMarks = [];
 }
 function presentationData(active) {
   const a = active.attempt, words = wordsOf(a.text), position = a.wordMarks.length;
   return { wordMode: true, attemptId: a.id, name: a.studentName, nextName: active.queue[active.index + 1]?.studentName || '',
     word: words[position] || words.at(-1) || '', position, total: words.length, correct: a.wordMarks.filter(x => x === 'correct').length,
-    language: a.language, running: clockAnchor != null, elapsedMs: currentMs(), limitSeconds: a.limitSeconds || 0 };
+    language: a.language, started: Boolean(a.started), running: clockAnchor != null, elapsedMs: currentMs(), limitSeconds: a.limitSeconds || 0 };
 }
 
 function focusBoard(p, teacher) {
+  const timerAction = p.running ? 'Pause timer' : p.started ? 'Resume timer' : 'Start timer';
+  const timerStatus = p.started ? 'Paused' : 'Ready';
   return `<section class="focus-board" aria-label="Word presentation">
     <header class="focus-head"><div class="focus-name"><span>Now reading</span><strong>${e(p.name)}</strong></div>
       <div class="focus-next"><span>Up next</span><strong>${e(p.nextName || 'Last reader')}</strong></div>
       <div class="focus-time"><span>Time</span><strong id="timerDisplay">${fmtTime(p.elapsedMs)}</strong></div>
       <div class="focus-count"><span>Correct words</span><strong id="correctTotal">${p.correct}</strong></div>
     </header>
-    <div class="focus-middle"><div class="word-position">${p.running ? '' : '<strong>Paused</strong> · '}Word ${Math.min(p.position + 1, p.total)} of ${p.total}</div>
+    <div class="focus-middle"><div class="word-position">${p.running ? '' : `<strong>${timerStatus}</strong> · `}Word ${Math.min(p.position + 1, p.total)} of ${p.total}</div>
       <h1 class="focus-word" lang="${p.language === 'English' ? 'en' : 'fil'}" aria-live="polite">${e(p.word)}</h1>
+      ${btn(`${icon(p.running ? 'pause' : 'play')} ${timerAction} <kbd aria-hidden="true">Space</kbd>`, 'toggle-clock', p.running ? 'word-clock' : 'word-clock soft', 'id="startPauseButton" aria-keyshortcuts="Space"')}
     </div>
     ${teacher ? `<details class="focus-dock" id="wordControls">
       <summary>Controls</summary><div class="word-actions">
         ${btn('← Correct', 'score-word', 'soft', `data-result="correct" aria-keyshortcuts="ArrowLeft" ${p.running ? '' : 'disabled'}`)}
         ${btn('→ Incorrect', 'score-word', '', `data-result="incorrect" aria-keyshortcuts="ArrowRight" ${p.running ? '' : 'disabled'}`)}
         ${btn('↑ Not read properly', 'score-word', '', `data-result="missed" aria-keyshortcuts="ArrowUp" ${p.running ? '' : 'disabled'}`)}
-        ${btn(p.running ? 'Pause · Space' : 'Resume · Space', 'toggle-clock', '', 'aria-keyshortcuts="Space"')}
       </div><div class="word-options">
         ${btn('Undo last word', 'undo-word', 'link small', p.position ? '' : 'disabled')}
         ${btn('Stop early', 'unfinished', 'link small')}${btn('Absent / skip', 'skip-reader', 'link small')}
@@ -442,7 +444,10 @@ function enterPresentation() {
 function scoreWord(outcome) {
   const active = db.active, a = active?.attempt;
   if (view !== 'reading' || active?.stage !== 'reading' || !Array.isArray(a?.wordMarks) || modal.open) return;
-  if (clockAnchor == null) return toast('Paused. Press Space to resume.');
+  if (clockAnchor == null) {
+    document.getElementById('startPauseButton')?.focus({ preventScroll: true });
+    return;
+  }
   updateClock();
   if (active.stage !== 'reading' || !markNextWord(a, outcome)) return;
   if (a.wordMarks.length === wordsOf(a.text).length) {
@@ -829,7 +834,7 @@ function projectorPage(data = {}) {
   projectedTurn = data.wordMode ? data : null;
   receivedAt = performance.now();
   if (projectedTurn) {
-    if (!previous || previous.attemptId !== data.attemptId || previous.position !== data.position || previous.running !== data.running || previous.correct !== data.correct) root.innerHTML = focusBoard(data, false);
+    if (!previous || previous.attemptId !== data.attemptId || previous.position !== data.position || previous.running !== data.running || previous.started !== data.started || previous.correct !== data.correct) root.innerHTML = focusBoard(data, false);
     tickProjection(); return;
   }
   let i = 0;
@@ -880,7 +885,7 @@ async function checkUpdate() {
 function help() {
   showModal('Reading guide', `<div class="stack">
     <p>Choose <strong>Start</strong>. With <strong>One line per student</strong>, each new row goes to the next reader. Choose a passage or paste your own English or Filipino lines.</p>
-    <p>When the first word appears, the timer starts. Press <strong>←</strong> for correct, <strong>→</strong> for incorrect, or <strong>↑</strong> for not read properly. Each mark moves one word. <strong>Space</strong> pauses or resumes. Open <strong>Controls</strong> for touch buttons, undo, attendance, or the learner display.</p>
+    <p>When the first word appears, press <strong>Space</strong> or select <strong>Start timer</strong>. Each learner waits at zero until you start their turn. Press <strong>←</strong> for correct, <strong>→</strong> for incorrect, or <strong>↑</strong> for not read properly. Each mark moves one word. Press <strong>Space</strong> again to pause or resume on the same word. Open <strong>Controls</strong> for touch buttons, undo, attendance, or the learner display.</p>
     <p>The last mark saves the line and brings up the next reader. For whole-passage assessments, finish the comprehension review and save the result.</p>
     <p>In <strong>Student Progress</strong>, choose a learner to practice missed words or download their report as PDF, Word, or Excel. Open <strong>Settings</strong> for app updates, classes, passages, and backups.</p></div>`);
 }
@@ -903,7 +908,7 @@ document.addEventListener('click', async ev => {
       case 'edit-class': editClass(el.dataset.id || ''); break;
       case 'edit-student': editStudent(el.dataset.id); break;
       case 'edit-lesson': editLesson(el.dataset.id || ''); break;
-      case 'toggle-clock': if (clockAnchor != null) { pauseClock(); render(); } else startClock(); break;
+      case 'toggle-clock': handleReadingCommand('toggle'); break;
       case 'score-word': scoreWord(el.dataset.result); break;
       case 'undo-word': if (db.active && undoLastWord(db.active.attempt)) { persist(); render(); } break;
       case 'fullscreen': enterPresentation(); break;
@@ -1029,10 +1034,22 @@ document.addEventListener('change', async ev => {
     try { await audioStore('put', audioLessonId, { id: audioLessonId, blob: file }); await audioManager(audioLessonId); toast('Naka-save ang lesson audio.'); } catch { toast('Hindi ma-save ang audio file.'); }
   }
 });
-function runWordCommand(command) {
-  if (view !== 'reading' || db.active?.stage !== 'reading' || !Array.isArray(db.active.attempt.wordMarks) || modal.open) return;
-  if (command === 'toggle') { if (clockAnchor == null) startClock(); else { pauseClock(); render(); } }
-  else if (command === 'undo') { if (undoLastWord(db.active.attempt)) { persist(); render(); } }
+function handleReadingCommand(command) {
+  if (isProjector) {
+    if (projectedTurn) channel?.postMessage({ type: 'word-command', to: projectedController, attemptId: projectedTurn.attemptId, position: projectedTurn.position, running: projectedTurn.running, command });
+    return;
+  }
+  if (view !== 'reading' || db.active?.stage !== 'reading' || modal.open) return;
+  if (command === 'toggle') {
+    if (clockAnchor == null) startClock();
+    else {
+      updateClock();
+      if (db.active.stage === 'reading') { pauseClock(); render(); }
+    }
+    return;
+  }
+  if (!Array.isArray(db.active.attempt.wordMarks)) return;
+  if (command === 'undo') { if (undoLastWord(db.active.attempt)) { persist(); render(); } }
   else if (command === 'skip') skipDialog();
   else if (['correct', 'incorrect', 'missed'].includes(command)) scoreWord(command);
 }
@@ -1043,10 +1060,7 @@ window.addEventListener('keydown', ev => {
     const command = ev.code === 'Space' || ev.key === ' ' ? 'toggle' : ({ ArrowLeft: 'correct', ArrowRight: 'incorrect', ArrowUp: 'missed', ArrowDown: 'skip', z: 'undo', Z: 'undo' })[ev.key];
     if (!command) return;
     ev.preventDefault();
-    if (!ev.repeat) {
-      if (isProjector) channel?.postMessage({ type: 'word-command', to: projectedController, attemptId: projectedTurn.attemptId, position: projectedTurn.position, running: projectedTurn.running, command });
-      else runWordCommand(command);
-    }
+    if (!ev.repeat) handleReadingCommand(command);
     return;
   }
   if (view !== 'reading' || modal.open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || ev.ctrlKey || ev.altKey || ev.metaKey || ev.repeat) return;
@@ -1064,7 +1078,7 @@ if (channel) channel.onmessage = ({ data: message }) => {
   } else if (!isProjector && message?.type === 'request' && (!message.to || message.to === controllerId)) broadcast();
   else if (!isProjector && message?.type === 'word-command' && message.to === controllerId) {
     const a = db?.active?.attempt;
-    if (a?.id === message.attemptId && a.wordMarks?.length === message.position && (clockAnchor != null) === message.running) runWordCommand(message.command);
+    if (a?.id === message.attemptId && a.wordMarks?.length === message.position && (clockAnchor != null) === message.running) handleReadingCommand(message.command);
   }
 };
 
