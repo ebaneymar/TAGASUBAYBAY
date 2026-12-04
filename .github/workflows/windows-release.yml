@@ -44,6 +44,11 @@ jobs:
           Get-Item "release/$installer.blockmap", "release/TAGASUBAYBAY-$version-x64.zip" -ErrorAction Stop | Out-Null
           $lines = Get-ChildItem release -File | Where-Object { $_.Extension -in '.exe','.zip','.blockmap' -or $_.Name -eq 'latest.yml' } | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() + '  ' + $_.Name }
           $lines | Set-Content release/SHA256SUMS.txt
+      - name: Upgrade the previous Windows app and verify it reopens
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/test-windows-upgrade.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: TAGASUBAYBAY-Windows

@@ -1,7 +1,7 @@
 {
   "name": "tagasubaybay",
   "productName": "TAGASUBAYBAY",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "An offline reading coach and teacher-led literacy assessment tracker",
   "author": "TAGASUBAYBAY",
   "private": true,
@@ -47,6 +47,7 @@
       "requestedExecutionLevel": "asInvoker"
     },
     "nsis": {
+      "include": "build/installer.nsh",
       "artifactName": "TAGASUBAYBAY-Setup-${version}-${arch}.${ext}",
       "oneClick": false,
       "perMachine": false,

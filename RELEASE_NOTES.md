@@ -1,5 +1,5 @@
-## TAGASUBAYBAY 1.2.1
+## TAGASUBAYBAY 1.2.2
 
-- Each reading turn waits at zero until the teacher presses Space or selects Start timer. This applies to the first reader, the next reader, and missed-word practice.
-- Press Space again to pause on the current word, then press it once more to resume. Waiting and paused time are excluded from the learner’s result.
-- Start, Pause, and Resume are visible on the reading screen and the separate learner display. Word scoring begins when the timer runs.
+- Choose **Home** from the reading screen to pause and save the learner’s place. Home offers **Continue reading** and **Start new reading**, so you can open another passage and come back later.
+- **Whole passage** displays every line and highlights the current word. Left marks it correct, Right marks it incorrect, and Up marks it as needing practice. Space starts, pauses, and resumes the timer. Each learner starts at zero.
+- In the Windows app, open **Settings → Check for Updates → Update & restart**. The update downloads in the app, then TAGASUBAYBAY closes and reopens with your records. If your current copy shows **Download update** and **Install and restart**, use those buttons for this update.

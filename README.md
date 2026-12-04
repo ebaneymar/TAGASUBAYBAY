@@ -8,7 +8,9 @@ An offline reading coach and teacher-led literacy tracker for English and Filipi
 
 ## Use the Windows app
 
-Download the latest **TAGASUBAYBAY-Setup-…-x64.exe** from [GitHub Releases](https://github.com/ebaneymar/TAGASUBAYBAY/releases/latest) and run it. The installer includes the Windows runtime and all app assets.
+For an installed copy, open **Settings → Check for Updates**. Choose **Update & restart** when a version is available. The app downloads it, closes, and reopens. Versions through 1.2.1 have separate **Download update** and **Install and restart** buttons.
+
+For a first installation on a new computer, use the Windows setup file from [GitHub Releases](https://github.com/ebaneymar/TAGASUBAYBAY/releases/latest).
 
 The ZIP is a portable alternative. Extract the whole folder and open **TAGASUBAYBAY.exe**. Keep the resources folder and supporting DLLs beside it.
 
@@ -29,7 +31,9 @@ The first word appears with the stopwatch at zero. Press **Space** or select **S
 
 Five words take five scoring presses. The last mark saves the line and brings up the next reader. Open **Controls** for touch buttons, early finish, or a separate learner display. Scoring keys also work on that display. An interrupted session resumes on the same word with the timer paused.
 
-Choose **Whole passage** and **Assessment** to record comprehension and observations after reading. For full-passage annotation, choose **Full text with teacher marking** under **Timer and assessment options**. This view includes its own shortcut guide.
+Choose **Whole passage** to show the whole text with the current word highlighted. Each arrow scores one word and advances the highlight. Choose **Show one word** or **Show passage** to switch views during a turn. For independent annotations, choose **Full text with teacher annotation** in **Show on screen**.
+
+**Home** pauses the clock and saves the current reader, word, and marks. Choose **Continue reading** to pick up there or **Start new reading** to use another passage. When several readings are paused, choose one from **Saved readings**.
 
 ## Student progress and reports
 
@@ -43,7 +47,7 @@ Desktop records are stored in Electron's per-user application data directory, ou
 
 **Settings → Backup and restore** exports records, classes, passages, and lesson audio. Restore adds missing records by stable ID and preserves existing records. Use backup/restore when moving to another laptop. The active unsaved attempt is excluded from an exported backup; it is otherwise autosaved locally and restored paused after a restart.
 
-**Settings → Check for Updates → Download Update → Install and restart.** Installation waits until the active session is finished. No embedded GitHub token is used. The release repository must be public for anonymous update checks.
+**Settings → Check for Updates → Update & restart.** The app saves before it closes. If you start reading during a download, go Home to pause, then return to Settings to apply the downloaded update. The public GitHub release feed supplies updates.
 
 ## Reading scores
 

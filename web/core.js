@@ -1,4 +1,4 @@
-export const VERSION = '1.2.1';
+export const VERSION = '1.2.2';
 export const SCHEMA = 1;
 export const uid = () => globalThis.crypto?.randomUUID?.() || `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const wordsOf = text => String(text || '').trim().split(/\s+/u).filter(Boolean);
@@ -110,10 +110,15 @@ export function metrics(attempt) {
   };
 }
 
+export function readingDisplay(attempt) {
+  if (!Array.isArray(attempt.wordMarks)) return 'Full text with teacher annotation';
+  if (attempt.mixedDisplay) return 'Passage and single words';
+  return attempt.scoring === 'passage' ? 'Full passage with word scoring' : 'One word at a time';
+}
 export function comparable(a, b) {
   return a.studentId === b.studentId && a.mode === b.mode && a.language === b.language
     && String(a.text).normalize('NFC') === String(b.text).normalize('NFC')
-    && Array.isArray(a.wordMarks) === Array.isArray(b.wordMarks)
+    && readingDisplay(a) === readingDisplay(b)
     && a.level === b.level && (a.toolVersion || '') === (b.toolVersion || '')
     && (Number(a.limitSeconds) || 0) === (Number(b.limitSeconds) || 0)
     && Boolean(a.assisted) === Boolean(b.assisted)

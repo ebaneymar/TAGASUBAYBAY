@@ -1,4 +1,4 @@
-import { VERSION, uid, wordsOf, linesOf, readingQueue, markNextWord, undoLastWord, readingTasks, wordResultLabel, escape as e, fmtTime, nonReading, statusText, metrics, previousComparable, comparable, comprehension, addWordError, csv, validateBackup } from './core.js';
+import { VERSION, uid, wordsOf, linesOf, readingQueue, markNextWord, undoLastWord, readingTasks, wordResultLabel, readingDisplay, escape as e, fmtTime, nonReading, statusText, metrics, previousComparable, comparable, comprehension, addWordError, csv, validateBackup } from './core.js';
 import { buildStudentReport, downloadContent } from './reports.js';
 import { initialData, ENGLISH_LINE_LESSON } from './data.js';
 
@@ -53,7 +53,8 @@ const allStudents = () => db.classes.flatMap(c => c.students.map(s => ({ ...s, c
 const studentById = id => allStudents().find(s => s.id === id);
 let db, renderedScreen = '', view = 'home', studentId = null, profileLanguage = 'Filipino', search = '', lessonLanguage = '', lessonLevel = '', reportLanguage = 'Filipino', reportMode = '', reportLesson = '', reportPeriod = '', reportStudent = '';
 let clockAnchor = null, timerId, toastId, audioURL, mediaRecorder, recordedChunks = [], recordingStream, audioLessonId, profileLesson = '';
-let wordTool = 'error', errorType = 'misread', undoStack = [], sessionIds = [], pageBeforeRun = 'home', installPrompt, swRegistration, saveChain = Promise.resolve(), updateState = null, audioDB, applyingWebUpdate = false;
+let wordTool = 'error', errorType = 'misread', undoStack = [], sessionIds = [], installPrompt, swRegistration, saveChain = Promise.resolve(), updateState = null, audioDB, applyingWebUpdate = false;
+let desktopUpdateInProgress = false, restarting = false;
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('tagasubaybay-projector-v1' + (qaMode ? '-qa' : '')) : null;
 const controllerId = uid();
 const projectorOwner = new URL(location.href).searchParams.get('owner');
@@ -73,9 +74,10 @@ function snapshot() {
 function persist() {
   const value = snapshot();
   if (native) {
-    saveChain = saveChain.then(() => native.saveData(value)).then(() => saved()).catch(() => saveFailed());
+    saveChain = saveChain.then(() => native.saveData(value)).then(() => { saved(); return true; }).catch(() => { saveFailed(); return false; });
+    return saveChain;
   } else {
-    try { localStorage.setItem(KEY, JSON.stringify(value)); saved(); } catch { saveFailed(); }
+    try { localStorage.setItem(KEY, JSON.stringify(value)); saved(); return true; } catch { saveFailed(); return false; }
   }
 }
 function saved() { const el = document.querySelector('#saveLabel'); if (el) el.textContent = 'Naka-save sa device'; }
@@ -94,7 +96,28 @@ function showModal(title, content, actions = '') {
   modal.innerHTML = `<div class="dialog-head"><h2>${e(title)}</h2>${btn(icon('close'), 'close-modal', 'icon', 'aria-label="Isara"')}</div>${content}${actions}`;
   if (!modal.open) modal.showModal();
 }
-function nav(next) { if (db.active) { pauseClock(); stopAudio(); } view = next; search = ''; render(); }
+function nav(next) {
+  if (db.active) {
+    pauseClock();
+    stopAudio();
+    db.pausedSessions.unshift(db.active);
+    db.active = null;
+    persist();
+  }
+  view = next; search = ''; render();
+}
+function resumeSession(id) {
+  if (restarting || db.active) return;
+  const index = id ? db.pausedSessions.findIndex(session => session.attempt.id === id) : 0;
+  const session = db.pausedSessions[index];
+  if (!session) return;
+  db.pausedSessions.splice(index, 1);
+  db.active = session;
+  db.settings.classId = session.attempt.classId;
+  clockAnchor = null; undoStack = []; wordTool = 'error';
+  modal.close(); view = session.stage; persist(); render();
+  if (view === 'reading' && Array.isArray(session.attempt.wordMarks)) enterPresentation();
+}
 function heading(title, subtitle = '', action = '') {
   return `<div class="page-head"><div><h1>${e(title)}</h1>${subtitle ? `<p class="subhead">${e(subtitle)}</p>` : ''}</div>${action}</div>`;
 }
@@ -127,24 +150,28 @@ function render() {
       if (typeof caret === 'number' && typeof el.setSelectionRange === 'function' && ['text', 'search'].includes(el.type)) el.setSelectionRange(caret, caret);
     }
   }
-  if (view === 'reading') updateClock();
+  if (view === 'reading') { updateClock(); keepCurrentWordVisible(); }
   broadcast();
 }
 function resumeBanner() {
-  if (!db.active || ['reading', 'review'].includes(view)) return '';
-  return `<div class="resume-banner"><span>${icon('clock')} May naka-save na sesyon para kay <strong>${e(db.active.attempt.studentName)}</strong>. ${db.active.stage === 'reading' && !db.active.attempt.started ? 'Handa nang simulan ang orasan.' : 'Naka-pause ang orasan.'}</span>${btn('Ipagpatuloy', 'resume', 'small soft')}</div>`;
+  const session = db.pausedSessions[0];
+  if (!session) return '';
+  return `<div class="resume-banner"><span>${icon('clock')} Saved reading · <strong>${e(session.attempt.studentName)}</strong> · ${e(session.attempt.lessonTitle)}</span>${btn('Continue reading', 'resume', 'small soft')}</div>`;
 }
 function dashboard() {
-  const c = activeClass(), active = db.active;
+  const c = activeClass(), paused = db.pausedSessions;
   return `<section class="launch-card">
     <img class="launch-logo" src="./assets/icon.svg" width="76" height="76" alt="">
     <h1>TAGASUBAYBAY</h1><p class="launch-description">English &amp; Filipino reading tracker</p>
     <p class="launch-class">${e(c?.name || db.school || 'My class')}</p>
-    ${active ? `<p class="paused-turn">${active.stage === 'reading' && !active.attempt.started ? 'Ready to read' : 'Saved session'} · <strong>${e(active.attempt.studentName)}</strong></p>` : ''}
     <div class="launch-actions">
-      ${btn(`${icon('play')} ${active ? 'Resume reading' : 'Start'}`, active ? 'resume' : 'setup', 'primary large')}
+      ${btn(`${icon('play')} ${paused.length ? 'Start new reading' : 'Start'}`, 'setup', 'primary large')}
       ${btn(`${icon('settings')} Settings`, 'nav', 'large', 'data-view="settings"')}
     </div>
+    ${paused.length ? `<div class="saved-reading">${paused.length === 1
+      ? `<p><strong>${e(paused[0].attempt.studentName)}</strong> · ${e(paused[0].attempt.lessonTitle)}</p>`
+      : `<label for="pausedSession">Saved readings</label><select id="pausedSession">${paused.map(s => `<option value="${e(s.attempt.id)}">${e(s.attempt.studentName)} · ${e(s.attempt.lessonTitle)} · Turn ${s.index + 1} · ${e(dateLabel(s.attempt.date))}</option>`).join('')}</select>`}
+      ${btn('Continue reading', 'resume', 'soft')}</div>` : ''}
     ${btn(`${icon('chart')} Student Progress`, 'nav', 'link progress-link', 'data-view="learners"')}
   </section>`;
 }
@@ -201,7 +228,7 @@ function taskCard(task, showName = false) {
 }
 
 function startWordTask(id, language) {
-  if (db.active) return setupDialog();
+  if (restarting || db.active) return;
   const student = studentById(id), task = readingTasks(db.attempts.filter(a => a.studentId === id && a.language === language))[0];
   if (!task || !student) return toast('All assigned words have been practiced.');
   const lesson = { id: 'practice-words-' + id + '-' + language, title: 'Missed-word practice', language, level: 'Salita', text: task.words.slice(0, 30).join(' '), questions: [] };
@@ -214,7 +241,7 @@ function profilePage() {
   if (!student) return learnersPage();
   const attempts = db.attempts.filter(a => a.studentId === studentId && a.language === profileLanguage).sort((a,b) => new Date(a.date) - new Date(b.date));
   const reads = attempts.filter(a => !nonReading(a.status)), last = reads.at(-1), m = last && metrics(last);
-  const byPassage = [...new Map(reads.map(a => [JSON.stringify([a.text.normalize('NFC'), a.mode, a.level, a.toolVersion || '', Number(a.limitSeconds) || 0, Boolean(a.assisted), Array.isArray(a.wordMarks)]), a])).values()];
+  const byPassage = [...new Map(reads.map(a => [JSON.stringify([a.text.normalize('NFC'), a.mode, a.level, a.toolVersion || '', Number(a.limitSeconds) || 0, Boolean(a.assisted), readingDisplay(a)]), a])).values()];
   const selected = byPassage.find(a => a.id === profileLesson) || last;
   const series = selected ? reads.filter(a => comparable(a, selected)).slice(-12) : [];
   return `${heading(student.name, student.className, btn('Back to students', 'nav', 'small', 'data-view="learners"'))}
@@ -225,7 +252,7 @@ function profilePage() {
     ${taskCard(readingTasks(attempts)[0])}
     <section class="card"><div class="card-head"><h2>Reading history</h2></div>${turnHistory(attempts.slice().reverse())}</section>
     <details class="card more-panel section-gap" id="learnerTrends"><summary>Reading rate over time</summary>
-      ${byPassage.length ? `<div class="field"><label for="profilePassage">Compare turns with the same text and conditions</label><select id="profilePassage">${byPassage.map(a => `<option value="${e(a.id)}"${a.id === selected.id ? ' selected' : ''}>${e(a.lessonTitle)} · ${a.mode === 'practice' ? 'Practice' : 'Assessment'}${a.pairing === 'lines' ? ' · ' + e(a.text.slice(0, 55)) : ''} · ${Array.isArray(a.wordMarks) ? 'one word' : 'full text'} · ${a.limitSeconds ? a.limitSeconds + 's' : 'unlimited'}${a.assisted ? ' · assisted' : ''}</option>`).join('')}</select></div>${chart(series)}` : '<p class="muted">Save a reading turn to start the chart.</p>'}
+      ${byPassage.length ? `<div class="field"><label for="profilePassage">Compare turns with the same text and conditions</label><select id="profilePassage">${byPassage.map(a => `<option value="${e(a.id)}"${a.id === selected.id ? ' selected' : ''}>${e(a.lessonTitle)} · ${a.mode === 'practice' ? 'Practice' : 'Assessment'}${a.pairing === 'lines' ? ' · ' + e(a.text.slice(0, 55)) : ''} · ${readingDisplay(a)} · ${a.limitSeconds ? a.limitSeconds + 's' : 'unlimited'}${a.assisted ? ' · assisted' : ''}</option>`).join('')}</select></div>${chart(series)}` : '<p class="muted">Save a reading turn to start the chart.</p>'}
       <div class="badge-grid">${badgeCards(attempts)}</div>
     </details>
     <div class="row section-gap">${btn('Start another reading', 'setup', 'soft', `data-student="${e(student.id)}" data-language="${profileLanguage}"`)}${btn('Edit student', 'edit-student', '', `data-id="${e(student.id)}"`)}</div>`;
@@ -259,16 +286,15 @@ function reportsPage() {
   <div class="stats">${stat(assessed, 'May reading record', 'Sa napiling filters', 'users')}${stat(read.length, 'Reading attempts', reportLanguage, 'book', 'blue')}${stat(attempts.filter(a => a.status === 'unfinished').length, 'Hindi natapos', 'May reading attempt', 'clock', 'gold')}${stat(attempts.filter(a => nonReading(a.status)).length, 'Walang reading attempt', 'Absent / hindi pa nasuri', 'flag', 'peach')}</div><section class="card"><div class="card-head"><div><h2>Class reading record</h2><p>${attempts.length} tala · ${e(reportLanguage)}</p></div>${reportLesson ? btn('Ranking sa parehong passage', 'ranking', 'small') : ''}</div>${historyTable(attempts.slice().reverse())}</section><div class="note section-gap">${icon('info')} CWPM = tamang salitang nabasa ÷ aktuwal na segundo × 60. Ang katumpakan sa nabasa at bahagdan ng buong passage na tama ay magkahiwalay sa detalye. Ihambing ang parehong wika, passage, mode, tulong, at limitasyon ng oras.</div>`;
 }
 function settingsPage() {
+  const busy = desktopUpdateInProgress || restarting || updateState?.status === 'checking';
+  const ready = native ? ['available', 'downloaded'].includes(updateState?.status) : Boolean(swRegistration?.waiting);
   return `${heading('Settings')}
     <div class="settings-stack">
       <section class="card update-card">
         <div class="card-head"><div><h2>App updates</h2><p>Installed version ${e(VERSION)}</p></div>
-          ${btn(`${icon('refresh')} Check for Updates`, 'check-update', 'primary', updateState?.status === 'checking' ? 'disabled' : '')}
+          ${btn(ready || restarting || desktopUpdateInProgress ? 'Update &amp; restart' : `${icon('refresh')} Check for Updates`, ready ? 'apply-update' : 'check-update', 'primary', busy ? 'disabled' : '')}
         </div>
         <p class="update-status" id="updateStatus" role="status">${e(updateMessage())}</p>
-        ${native && updateState?.status === 'available' ? btn('Download update', 'download-update', 'soft section-gap') : ''}
-        ${native && updateState?.status === 'downloaded' ? btn('Install and restart', 'apply-update', 'soft section-gap') : ''}
-        ${!native && swRegistration?.waiting ? btn('Apply web update', 'apply-web-update', 'soft section-gap') : ''}
       </section>
       <section class="card"><h2>Classroom</h2><div class="settings-links">
         ${btn(`${icon('users')} Classes & students`, 'nav', '', 'data-view="learners"')}
@@ -319,7 +345,7 @@ function refreshSetup() {
   document.getElementById('rosterSummary').textContent = `${count} ${count === 1 ? 'reader' : 'readers'} · ${c?.name || 'Choose a class'}`;
   const lesson = db.lessons.find(l => l.id === form.elements.lessonId.value);
   const n = linesOf(custom ? form.elements.customText.value : lesson?.text).length;
-  document.getElementById('wordGuide').hidden = form.elements.scoring.value !== 'words';
+  document.getElementById('wordGuide').hidden = form.elements.scoring.value === 'text';
   const info = document.getElementById('setupPreview');
   if (!count) info.textContent = 'Select at least one reader.';
   else if (!oneLine) info.textContent = 'Each reader reads the same passage.';
@@ -331,14 +357,14 @@ function refreshSetup() {
 }
 
 function setupDialog(options = {}) {
-  if (db.active) return showModal('Reading in progress', `<p>Resume ${e(db.active.attempt.studentName)}’s session.</p>`, `<div class="dialog-actions">${btn('Resume reading', 'resume', 'primary')}</div>`);
+  if (restarting || db.active) return;
   const c = (options.student && db.classes.find(c => c.students.some(s => s.id === options.student))) || activeClass();
   if (!c) return editClass();
-  const pairing = options.student ? 'whole' : 'lines';
+  const pairing = options.student || options.lesson ? 'whole' : 'lines';
   const lesson = db.lessons.find(l => l.id === options.lesson) || preferredLesson(options.language || 'Filipino', pairing);
   const language = lesson?.language || options.language || 'Filipino';
   const practice = options.practice || pairing === 'lines';
-  showModal('Start reading', `<form id="setupForm">
+  showModal('Start reading', `<form id="setupForm"${options.lesson ? ' data-lesson-chosen="true"' : ''}>
     <fieldset class="pairing-field"><legend>Reading format</legend><div class="pairing-options">
       <label><input type="radio" name="pairing" value="lines"${pairing === 'lines' ? ' checked' : ''}> One line per student</label>
       <label><input type="radio" name="pairing" value="whole"${pairing === 'whole' ? ' checked' : ''}> Whole passage</label>
@@ -347,6 +373,10 @@ function setupDialog(options = {}) {
     <div class="field"><label for="setupLesson">Reading passage</label><select id="setupLesson" name="lessonId">${setupLessonOptions(language, lesson?.id)}</select></div></div>
     <div id="customPassage" hidden><div class="field"><label for="customTitle">Passage title</label><input id="customTitle" name="customTitle" maxlength="200"></div>
       <div class="field"><label for="customText">Reading text</label><textarea id="customText" name="customText" rows="5" maxlength="30000" placeholder="One reading line per row"></textarea></div></div>
+    <div class="field"><label for="scoringDisplay">Show on screen</label><select name="scoring" id="scoringDisplay">
+      <option value="words"${pairing === 'lines' ? ' selected' : ''}>One word at a time</option>
+      <option value="passage"${pairing === 'whole' ? ' selected' : ''}>Full text with the current word highlighted</option>
+      <option value="text">Full text with teacher annotation</option></select></div>
     <p id="setupPreview" class="setup-preview" role="status"></p>
     <p class="score-guide" id="wordGuide">Space starts, pauses, or resumes the timer. ← Correct · → Incorrect · ↑ Not read properly</p>
     <details class="setup-details" id="readerSelection"><summary id="rosterSummary">Readers</summary>
@@ -358,7 +388,6 @@ function setupDialog(options = {}) {
     <details class="setup-details"><summary>Timer and assessment options</summary>
       <div class="setup-selects"><div class="field"><label for="setupLimit">Timer</label><select id="setupLimit" name="limitSeconds"><option value="0">Unlimited stopwatch</option><option value="60">60 seconds</option><option value="120">120 seconds</option><option value="180">180 seconds</option></select></div>
       <div class="field"><label for="setupMode">Session type</label><select id="setupMode" name="mode"><option value="practice"${practice ? ' selected' : ''}>Practice</option><option value="assessment"${practice ? '' : ' selected'}>Assessment</option></select></div></div>
-      <div class="field"><label for="scoringDisplay">Scoring display</label><select name="scoring" id="scoringDisplay"><option value="words">One word at a time</option><option value="text">Full text with teacher marking</option></select></div>
       <div class="field"><label for="setupPeriod">Assessment period</label><select id="setupPeriod" name="period"${practice ? ' disabled' : ''}><option>Monitoring</option><option>BoSY</option><option>MoSY</option><option>EoSY</option></select></div>
       <div class="field"><label for="setupTool">Tool or version (optional)</label><input id="setupTool" name="toolVersion" maxlength="200"></div>
     </details>
@@ -368,6 +397,7 @@ function setupDialog(options = {}) {
 }
 function studentChecks(c, selected) { return c.students.map(s => `<label class="check-row"><input type="checkbox" name="students" value="${e(s.id)}"${!selected || selected === s.id ? ' checked' : ''}>${e(s.name)}</label>`).join(''); }
 function beginSession(form) {
+  if (restarting || db.active) return;
   const fd = new FormData(form), c = db.classes.find(x => x.id === fd.get('classId'));
   const selected = new Set(fd.getAll('students'));
   const students = c?.students.filter(s => selected.has(s.id)) || [];
@@ -389,37 +419,51 @@ function startReadingQueue(queue, config, classId) {
   db.settings.classId = classId;
   db.active = { queue, index: 0, stage: 'reading', completedIds: [], config };
   sessionIds = [];
-  pageBeforeRun = ['home', 'learners', 'profile', 'lessons'].includes(view) ? view : 'home';
   loadQueueAttempt();
   if (modal.open) modal.close();
   view = 'reading'; persist(); render();
-  if (config.scoring === 'words') enterPresentation();
+  if (Array.isArray(db.active.attempt.wordMarks)) enterPresentation();
 }
 
 function loadQueueAttempt() {
   const active = db.active, entry = active.queue[active.index];
   active.attempt = { ...entry, ...active.config, id: uid(), date: new Date().toISOString(), elapsedMs: 0, errors: [], answers: entry.questions.map(() => null), status: 'unfinished', lastWordIndex: -1, cursor: -1, started: false, assisted: false, notes: '', teacherProfile: '', task1: '', task2: '', expression: '', noWordsRead: false };
   active.stage = 'reading'; undoStack = []; clockAnchor = null; wordTool = 'error';
-  if (active.config.scoring === 'words') active.attempt.wordMarks = [];
+  if (['words', 'passage'].includes(active.config.scoring)) active.attempt.wordMarks = [];
 }
 function presentationData(active) {
   const a = active.attempt, words = wordsOf(a.text), position = a.wordMarks.length;
   return { wordMode: true, attemptId: a.id, name: a.studentName, nextName: active.queue[active.index + 1]?.studentName || '',
-    word: words[position] || words.at(-1) || '', position, total: words.length, correct: a.wordMarks.filter(x => x === 'correct').length,
+    passage: a.scoring === 'passage' ? a.text : '', word: words[position] || words.at(-1) || '', position, total: words.length, correct: a.wordMarks.filter(x => x === 'correct').length,
     language: a.language, started: Boolean(a.started), running: clockAnchor != null, elapsedMs: currentMs(), limitSeconds: a.limitSeconds || 0 };
 }
 
+function passageMarkup(p) {
+  let index = 0;
+  return linesOf(p.passage).map(line => '<p>' + wordsOf(line).map(word =>
+    index++ === p.position ? `<mark aria-current="true">${e(word)}</mark>` : e(word)
+  ).join(' ') + '</p>').join('');
+}
+function keepCurrentWordVisible() {
+  const passage = root.querySelector('.focus-passage');
+  const word = passage?.querySelector('mark');
+  if (!word) return;
+  const box = passage.getBoundingClientRect(), line = word.getBoundingClientRect();
+  if (line.top < box.top || line.bottom > box.bottom) passage.scrollTop += line.top - box.top - box.height / 2 + line.height / 2;
+}
 function focusBoard(p, teacher) {
   const timerAction = p.running ? 'Pause timer' : p.started ? 'Resume timer' : 'Start timer';
   const timerStatus = p.started ? 'Paused' : 'Ready';
-  return `<section class="focus-board" aria-label="Word presentation">
+  return `<section class="focus-board" aria-label="${p.passage ? 'Passage' : 'Word'} presentation">
+    ${teacher ? `<nav class="focus-nav" aria-label="Reading navigation">${btn(`${icon('home')} Home`, 'nav', 'small', 'data-view="home"')}${btn(p.passage ? 'Show one word' : 'Show passage', 'switch-display', 'link small')}</nav>` : ''}
     <header class="focus-head"><div class="focus-name"><span>Now reading</span><strong>${e(p.name)}</strong></div>
       <div class="focus-next"><span>Up next</span><strong>${e(p.nextName || 'Last reader')}</strong></div>
       <div class="focus-time"><span>Time</span><strong id="timerDisplay">${fmtTime(p.elapsedMs)}</strong></div>
       <div class="focus-count"><span>Correct words</span><strong id="correctTotal">${p.correct}</strong></div>
     </header>
     <div class="focus-middle"><div class="word-position">${p.running ? '' : `<strong>${timerStatus}</strong> · `}Word ${Math.min(p.position + 1, p.total)} of ${p.total}</div>
-      <h1 class="focus-word" lang="${p.language === 'English' ? 'en' : 'fil'}" aria-live="polite">${e(p.word)}</h1>
+      ${p.passage ? `<div class="focus-passage" lang="${p.language === 'English' ? 'en' : 'fil'}" role="region" aria-label="Reading passage" tabindex="0">${passageMarkup(p)}</div>`
+        : `<h1 class="focus-word" lang="${p.language === 'English' ? 'en' : 'fil'}" aria-live="polite">${e(p.word)}</h1>`}
       ${btn(`${icon(p.running ? 'pause' : 'play')} ${timerAction} <kbd aria-hidden="true">Space</kbd>`, 'toggle-clock', p.running ? 'word-clock' : 'word-clock soft', 'id="startPauseButton" aria-keyshortcuts="Space"')}
     </div>
     ${teacher ? `<details class="focus-dock" id="wordControls">
@@ -430,7 +474,7 @@ function focusBoard(p, teacher) {
       </div><div class="word-options">
         ${btn('Undo last word', 'undo-word', 'link small', p.position ? '' : 'disabled')}
         ${btn('Stop early', 'unfinished', 'link small')}${btn('Absent / skip', 'skip-reader', 'link small')}
-        ${btn('Learner display', 'projector', 'link small')}${btn('Full screen', 'fullscreen', 'link small')}${btn('Save & leave', 'leave-reading', 'link small')}
+        ${btn('Learner display', 'projector', 'link small')}${btn('Full screen', 'fullscreen', 'link small')}
       </div></details>` : ''}
   </section>`;
 }
@@ -498,7 +542,7 @@ function readingPage() {
       ${[['error','Mark errors'],['guide','Guide the reader'],['last','Last word read']].map(([tool, label]) => btn(label, 'word-tool', wordTool === tool ? 'selected' : '', `data-tool="${tool}" aria-pressed="${wordTool === tool}"`)).join('')}
       <select id="errorType" aria-label="Type of error">${[['misread','Misread word'],['omission','Skipped word'],['supplied','Teacher supplied the word']].map(([val, label]) => `<option value="${val}"${val === errorType ? ' selected' : ''}>${label}</option>`).join('')}</select></div>
       <div class="row">${btn('Self-corrected', 'self-correct', 'small')}${btn('Stopped early', 'unfinished', 'small')}${oneLine ? btn('Review result / add notes', 'review-completed', 'small') : ''}
-      ${btn('Restart this turn', 'reset-attempt', 'small')}${btn('Save & leave', 'leave-reading', 'small')}
+      ${btn('Restart this turn', 'reset-attempt', 'small')}
       ${btn('A−', 'font-down', 'small', 'aria-label="Smaller reading text"')}${btn('A+', 'font-up', 'small', 'aria-label="Larger reading text"')}</div>
       ${a.errors.length ? `<div class="error-list"><strong>Marked errors</strong>${a.errors.map(x => `<span class="error-chip">${e(x.index == null ? 'Unspecified word' : words[x.index])}${x.corrected ? ' · self-corrected' : btn('Self-corrected', 'correct-error', 'link small', `data-id="${e(x.id)}"`)}</span>`).join('')}</div>` : ''}
       ${a.mode === 'practice' ? `<div class="row section-gap">${btn(oneLine ? 'Listen to this line' : 'Listen to model', 'listen', 'small', `data-lesson="${e(a.lessonId)}"`)}${btn('Stop audio', 'stop-audio', 'small')}${btn('Lesson audio', 'audio-manager', 'small', `data-lesson="${e(a.lessonId)}"`)}</div>` : ''}
@@ -771,7 +815,7 @@ async function recordAudio() {
 }
 async function backup() {
   pauseClock(); toast('Inihahanda ang backup…');
-  const data = structuredClone(db); data.active = null; data.backupDate = new Date().toISOString();
+  const data = structuredClone(db); data.active = null; delete data.pausedSessions; data.backupDate = new Date().toISOString();
   const audios = await audioStore('getAll').catch(() => []); data.audio = [];
   for (const audio of audios) {
     const dataURL = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(audio.blob); });
@@ -834,7 +878,10 @@ function projectorPage(data = {}) {
   projectedTurn = data.wordMode ? data : null;
   receivedAt = performance.now();
   if (projectedTurn) {
-    if (!previous || previous.attemptId !== data.attemptId || previous.position !== data.position || previous.running !== data.running || previous.started !== data.started || previous.correct !== data.correct) root.innerHTML = focusBoard(data, false);
+    if (!previous || previous.attemptId !== data.attemptId || previous.position !== data.position || previous.passage !== data.passage || previous.running !== data.running || previous.started !== data.started || previous.correct !== data.correct) {
+      root.innerHTML = focusBoard(data, false);
+      keepCurrentWordVisible();
+    }
     tickProjection(); return;
   }
   let i = 0;
@@ -852,14 +899,16 @@ async function openProjector() {
 }
 function updateMessage() {
   const status = updateState?.status;
+  if (restarting) return 'Restarting TAGASUBAYBAY…';
   if (!status) return !native && !navigator.onLine ? 'Offline. Connect to check for updates.' : 'Check for a newer version.';
   return ({
     checking: 'Checking for updates…', available: updateState.version ? `Version ${updateState.version} is available.` : 'A web update is available.',
     none: 'You have the latest version.', downloading: `Downloading… ${Math.round(updateState.percent || 0)}%`,
-    downloaded: 'Update ready to install.', error: updateState.message || 'Could not check for updates.'
+    downloaded: 'Update ready. Your saved readings will be here when the app reopens.', error: updateState.message || 'Could not check for updates.'
   })[status] || '';
 }
 async function checkUpdate() {
+  if (desktopUpdateInProgress || restarting || updateState?.status === 'checking') return;
   const fail = message => { updateState = { status: 'error', message }; if (view === 'settings') render(); };
   updateState = { status: 'checking' }; render();
   if (native) {
@@ -882,10 +931,40 @@ async function checkUpdate() {
     if (view === 'settings') render();
   } catch { fail('Could not check for updates. Check your connection and try again.'); }
 }
+async function applyUpdate() {
+  if (desktopUpdateInProgress || restarting) return;
+  const pauseFirst = () => toast('Choose Home to save and pause reading before restarting.');
+  if (db.active) return pauseFirst();
+  if (!native && !swRegistration?.waiting) return checkUpdate();
+  const downloaded = updateState?.status === 'downloaded';
+  try {
+    if (native) {
+      desktopUpdateInProgress = true;
+      if (!downloaded) {
+        updateState = { status: 'downloading', percent: 0 }; render();
+        await native.downloadUpdate();
+      }
+    }
+    if (db.active) return pauseFirst();
+    restarting = true;
+    if (!await persist()) { restarting = false; return; }
+    if (view === 'settings') render();
+    if (native) await native.installUpdate();
+    else { applyingWebUpdate = true; swRegistration.waiting.postMessage('ACTIVATE_UPDATE'); }
+  } catch (err) {
+    restarting = false; applyingWebUpdate = false;
+    updateState = { status: 'error', message: 'Update interrupted. Check for updates to try again.' };
+    toast(updateState.message);
+  } finally {
+    desktopUpdateInProgress = false;
+    if (view === 'settings') render();
+  }
+}
 function help() {
   showModal('Reading guide', `<div class="stack">
     <p>Choose <strong>Start</strong>. With <strong>One line per student</strong>, each new row goes to the next reader. Choose a passage or paste your own English or Filipino lines.</p>
     <p>When the first word appears, press <strong>Space</strong> or select <strong>Start timer</strong>. Each learner waits at zero until you start their turn. Press <strong>←</strong> for correct, <strong>→</strong> for incorrect, or <strong>↑</strong> for not read properly. Each mark moves one word. Press <strong>Space</strong> again to pause or resume on the same word. Open <strong>Controls</strong> for touch buttons, undo, attendance, or the learner display.</p>
+    <p><strong>Whole passage</strong> shows the entire text. Each mark moves the highlight to the next word. Use <strong>Home</strong> to pause and save your place. From Home, continue a saved reading or start a different passage.</p>
     <p>The last mark saves the line and brings up the next reader. For whole-passage assessments, finish the comprehension review and save the result.</p>
     <p>In <strong>Student Progress</strong>, choose a learner to practice missed words or download their report as PDF, Word, or Excel. Open <strong>Settings</strong> for app updates, classes, passages, and backups.</p></div>`);
 }
@@ -902,7 +981,7 @@ document.addEventListener('click', async ev => {
       case 'nav': if (modal.open) modal.close(); nav(el.dataset.view); break;
       case 'close-modal': if (mediaRecorder?.state === 'recording') { toast('Ihinto at i-save muna ang recording.'); break; } stopAudio(); modal.close(); break;
       case 'setup': setupDialog({ lesson: el.dataset.lesson, student: el.dataset.student, language: el.dataset.language }); break;
-      case 'resume': modal.close(); view = db.active?.stage === 'review' ? 'review' : 'reading'; render(); if (view === 'reading' && Array.isArray(db.active?.attempt.wordMarks)) enterPresentation(); break;
+      case 'resume': resumeSession(document.getElementById('pausedSession')?.value); break;
       case 'profile': if (modal.open) modal.close(); studentId = el.dataset.id; profileLanguage = el.dataset.language || db.attempts.findLast(a => a.studentId === studentId)?.language || 'Filipino'; profileLesson = ''; nav('profile'); break;
       case 'profile-language': profileLanguage = el.dataset.language; profileLesson = ''; render(); break;
       case 'edit-class': editClass(el.dataset.id || ''); break;
@@ -910,6 +989,14 @@ document.addEventListener('click', async ev => {
       case 'edit-lesson': editLesson(el.dataset.id || ''); break;
       case 'toggle-clock': handleReadingCommand('toggle'); break;
       case 'score-word': scoreWord(el.dataset.result); break;
+      case 'switch-display': {
+        const active = db.active;
+        if (!active || !Array.isArray(active.attempt.wordMarks)) break;
+        if (active.attempt.wordMarks.length) active.attempt.mixedDisplay = true;
+        active.config.scoring = active.attempt.scoring === 'passage' ? 'words' : 'passage';
+        active.attempt.scoring = active.config.scoring;
+        persist(); render(); break;
+      }
       case 'undo-word': if (db.active && undoLastWord(db.active.attempt)) { persist(); render(); } break;
       case 'fullscreen': enterPresentation(); break;
       case 'quick-error': case 'undo': case 'self-correct': readingMark(action); break;
@@ -921,7 +1008,6 @@ document.addEventListener('click', async ev => {
       case 'finish-reading': finishReading('completed'); break;
       case 'review-completed': finishReading('completed', true); break;
       case 'unfinished': finishReading('unfinished'); break;
-      case 'leave-reading': pauseClock(); persist(); view = pageBeforeRun; render(); toast('Naka-save ang sesyon. Puwedeng ipagpatuloy.'); break;
       case 'back-reading': collectReview(); if (db.active) { db.active.stage = 'reading'; view = 'reading'; persist(); render(); } break;
       case 'save-result': await saveResult(); break;
       case 'answer': db.active.attempt.answers[Number(el.dataset.index)] = el.dataset.value === 'true' ? true : el.dataset.value === 'false' ? false : null; persist(); render(); break;
@@ -955,14 +1041,7 @@ document.addEventListener('click', async ev => {
       case 'stop-recording': if (mediaRecorder?.state === 'recording') mediaRecorder.stop(); break;
       case 'import-audio': document.querySelector('#audioFile').click(); break;
       case 'check-update': await checkUpdate(); break;
-      case 'download-update': await native?.downloadUpdate(); break;
-      case 'apply-update':
-        if (db.active) { toast('I-save muna ang resulta at tapusin ang sesyon bago mag-install ng update.'); break; }
-        persist(); await saveChain; await native?.installUpdate(); break;
-      case 'apply-web-update':
-        if (db.active) return toast('Finish the current reading session before applying the update.');
-        if (!swRegistration?.waiting) { await checkUpdate(); break; }
-        persist(); applyingWebUpdate = true; swRegistration?.waiting?.postMessage('ACTIVATE_UPDATE'); break;
+      case 'apply-update': await applyUpdate(); break;
       case 'install-app':
         if (installPrompt) { await installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; }
         else showModal('I-install ang Web App', '<div class="stack"><p>Sa Chrome o Edge, buksan ang browser menu at piliin ang <strong>Install app</strong> o <strong>Add to Home Screen</strong>.</p><p>Sa iPhone o iPad, buksan sa Safari, pindutin ang Share at piliin ang Add to Home Screen.</p><p class="small muted">Kailangang mabuksan muna ang naka-host na app habang online. Hiwalay ang Windows installer na makukuha sa GitHub releases.</p></div>');
@@ -1014,8 +1093,16 @@ document.addEventListener('change', async ev => {
       const lesson = preferredLesson(el.value, form.elements.pairing.value);
       form.elements.lessonId.innerHTML = setupLessonOptions(el.value, lesson?.id);
     }
+    if (id === 'setupLesson') form.dataset.lessonChosen = 'true';
     if (id === 'setupMode') form.dataset.modeChosen = 'true';
-    if (el.name === 'pairing' && !form.dataset.modeChosen) form.elements.mode.value = el.value === 'lines' ? 'practice' : 'assessment';
+    if (el.name === 'pairing') {
+      form.elements.scoring.value = el.value === 'whole' ? 'passage' : 'words';
+      if (!form.dataset.modeChosen) form.elements.mode.value = el.value === 'lines' ? 'practice' : 'assessment';
+      if (!form.dataset.lessonChosen) {
+        const lesson = preferredLesson(form.querySelector('#setupLanguage').value, el.value);
+        if (lesson) form.elements.lessonId.value = lesson.id;
+      }
+    }
     form.elements.period.disabled = form.elements.mode.value === 'practice';
     refreshSetup();
   }
@@ -1089,10 +1176,12 @@ async function boot() {
     if (native) { const result = await native.loadData(); loaded = result.data; recovered = result.recovered; }
     else { const raw = localStorage.getItem(KEY); loaded = raw ? JSON.parse(raw) : null; }
     if (loaded) {
-      const active = loaded.active; db = validateBackup(loaded); db.settings = { ...initialData().settings, ...db.settings }; db.active = active || null;
-      if (db.active && (!db.active.attempt || !Array.isArray(db.active.queue) || !db.active.config || !['reading', 'review'].includes(db.active.stage))) { db.active = null; recovered = true; }
+      db = validateBackup(loaded); db.settings = { ...initialData().settings, ...db.settings };
+      const sessions = [loaded.active, ...(Array.isArray(loaded.pausedSessions) ? loaded.pausedSessions : [])].filter(Boolean);
+      db.pausedSessions = sessions.filter(s => s.attempt?.id && Array.isArray(s.queue) && s.config && ['reading', 'review'].includes(s.stage));
+      if (sessions.length !== db.pausedSessions.length) recovered = true;
+      if (loaded.active && db.pausedSessions[0] === loaded.active) loaded.active.interrupted = true;
       if (!db.lessons.some(lesson => lesson.id === ENGLISH_LINE_LESSON.id)) db.lessons.push(structuredClone(ENGLISH_LINE_LESSON));
-      if (db.active) { db.active.interrupted = true; clockAnchor = null; }
     } else db = initialData();
   } catch (err) {
     root.innerHTML = `<div class="boot"><img src="./assets/icon.svg" width="70" height="70" alt=""><h1>Hindi mabuksan ang reading records</h1><p>${e(err.message)}</p><p class="muted">Nananatili ang dating data. Isara at buksan muli ang app; gamitin ang iyong backup kung kailangan.</p></div>`; return;
@@ -1101,7 +1190,13 @@ async function boot() {
   if (recovered) toast('Naibalik ang huling ligtas na kopya ng iyong records. Gumawa ng bagong backup.');
   timerId = setInterval(updateClock, 100);
   setInterval(() => { if (db.active && clockAnchor != null) { persist(); broadcast(); } }, 1000);
-  if (native) native.onUpdate(info => { updateState = info; if (view === 'settings') { const el = document.querySelector('#updateStatus'); if (el) el.textContent = updateMessage(); if (['available', 'downloaded', 'error', 'none'].includes(info.status)) render(); } });
+  if (native) native.onUpdate(info => {
+    updateState = info;
+    if (info.status === 'error') restarting = false;
+    if (view !== 'settings') return;
+    if (info.status === 'downloading') { const el = document.querySelector('#updateStatus'); if (el) el.textContent = updateMessage(); }
+    else render();
+  });
   if (!native && !qaMode && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     try {
       swRegistration = await navigator.serviceWorker.register('./sw.js');

@@ -67,7 +67,7 @@ export function initialData() {
       { id: 'sample-juan', name: 'Juan Dela Cruz', avatar: 'fox' },
       { id: 'sample-ana', name: 'Ana Reyes', avatar: 'rabbit' }
     ] }],
-    lessons: structuredClone(LESSONS), attempts: [], active: null,
+    lessons: structuredClone(LESSONS), attempts: [], active: null, pausedSessions: [],
     settings: { classId: 'sample-class', fontSize: 34, showProjectorTimer: false, sound: true, reducedMotion: false }
   };
 }

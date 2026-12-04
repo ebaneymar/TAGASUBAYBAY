@@ -97,11 +97,21 @@ app.whenReady().then(async () => {
     assertSender(event); if (!updateDownloaded) throw new Error('Wala pang na-download na update.');
     await writeQueue;
     const saved = await readRecords(); if (saved.data?.active) throw new Error('Tapusin muna ang kasalukuyang reading session.');
-    setImmediate(() => autoUpdater.quitAndInstall(false, true)); return { installing: true };
+    setImmediate(() => autoUpdater.quitAndInstall(true, true)); return { installing: true };
   });
   configureUpdater();
   mainWindow.webContents.on('did-finish-load', () => { if (lastUpdate) sendUpdate(lastUpdate); });
   if (smoke) {
+    let restarts = 0, downloads = 0;
+    autoUpdater.checkForUpdates = async () => autoUpdater.emit('update-available', { version: 'test' });
+    autoUpdater.downloadUpdate = async () => {
+      downloads++;
+      autoUpdater.emit('download-progress', { percent: 50 });
+      autoUpdater.emit('update-downloaded', { version: 'test' });
+    };
+    autoUpdater.quitAndInstall = (silent, reopen) => {
+      if (silent && reopen) restarts++;
+    };
     mainWindow.webContents.once('did-finish-load', async () => {
       try {
         // Verify the actual packaged renderer and preload bridge, without saving
@@ -176,7 +186,46 @@ app.whenReady().then(async () => {
           press('ArrowUp');
           expectWord('tatlo', 0, 'Start timer');
           expect(find('#timerDisplay').textContent === '00:00.0', 'next reader started automatically');
+          press(' ');
+          await delay();
+          find('.focus-nav [data-view=home]').click();
+          expect(find('[data-action=resume]') && find('[data-action=setup]'), 'Home must offer both reading choices');
+          find('[data-action=setup]').click();
+          const nextForm = find('#setupForm');
+          nextForm.querySelector('[value=whole]').click();
+          expect(nextForm.elements.scoring.value === 'passage', 'Whole passage selected the wrong display');
+          nextForm.elements.lessonId.value = 'custom';
+          nextForm.elements.lessonId.dispatchEvent(new Event('change', { bubbles: true }));
+          nextForm.elements.customTitle.value = 'Passage check';
+          nextForm.elements.customText.value = 'May pulang payong.\\nBasa ang daan.';
+          nextForm.requestSubmit();
+          expect(find('.focus-passage')?.children.length === 2, 'the full passage should show both paragraphs');
+          expect(find('.focus-passage mark')?.textContent === 'May', 'the first word should be highlighted');
+          press(' ');
+          press('ArrowRight');
+          expect(find('.focus-passage mark')?.textContent === 'pulang', 'scoring hid the full passage');
+          find('.focus-nav [data-view=home]').click();
+          find('[data-action=resume]').click();
+          expect(find('.focus-passage mark')?.textContent === 'pulang' && find('#startPauseButton').textContent.includes('Resume'), 'Home lost the paused passage');
+          find('[data-action=switch-display]').click();
+          expectWord('pulang', 0, 'Resume timer');
+          find('.focus-nav [data-view=home]').click();
+          find('#pausedSession').selectedIndex = 1;
+          find('[data-action=resume]').click();
+          expectWord('tatlo', 0, 'Resume timer');
+          find('.focus-nav [data-view=home]').click();
+          find('[data-view=settings]').click();
+          find('[data-action=check-update]').click();
+          for (let i = 0; !find('[data-action=apply-update]') && i < 50; i++) await delay();
+          find('[data-action=apply-update]').click();
+          for (let i = 0; !find('#updateStatus')?.textContent.includes('Restarting') && i < 50; i++) await delay();
         })()`);
+        for (let i = 0; !restarts && i < 50; i++) await new Promise(resolve => setTimeout(resolve, 100));
+        const stored = (await readRecords()).data;
+        if (downloads !== 1 || restarts !== 1 || stored.active || stored.pausedSessions.length !== 2
+          || !stored.pausedSessions.some(s => s.attempt.scoring === 'words' && s.attempt.wordMarks[0] === 'incorrect')) {
+          throw new Error('Update and restart must save both readings, download once, and request one silent relaunch.');
+        }
         console.log('TAGASUBAYBAY_SMOKE_OK'); app.exit(0);
       } catch (error) { console.error(error.message); app.exit(1); }
     });
