@@ -35,6 +35,8 @@ Choose **Whole passage** to show the whole text with the current word highlighte
 
 **Home** pauses the clock and saves the current reader, word, and marks. Choose **Continue reading** to pick up there or **Start new reading** to use another passage. When several readings are paused, choose one from **Saved readings**.
 
+Use **A−** or **A+** in the top-center reading toolbar to change the displayed text size. The learner display follows immediately. Passage and single-word sizes are remembered separately on the device, including after reopening the app. Both settings are also available under **Settings → School and reading display**.
+
 ## Student progress and reports
 
 Open **Student Progress**, select a learner, then choose **Filipino** or **English**. **Missed-word practice** collects words marked incorrect or not read properly. Practice opens those words for the same learner. A correct response in that practice clears the word from the assignment. The original reading result stays in the history.

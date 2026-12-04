@@ -1,5 +1,5 @@
-## TAGASUBAYBAY 1.2.2
+## TAGASUBAYBAY 1.2.3
 
-- Choose **Home** from the reading screen to pause and save the learner’s place. Home offers **Continue reading** and **Start new reading**, so you can open another passage and come back later.
-- **Whole passage** displays every line and highlights the current word. Left marks it correct, Right marks it incorrect, and Up marks it as needing practice. Space starts, pauses, and resumes the timer. Each learner starts at zero.
-- In the Windows app, open **Settings → Check for Updates → Update & restart**. The update downloads in the app, then TAGASUBAYBAY closes and reopens with your records. If your current copy shows **Download update** and **Install and restart**, use those buttons for this update.
+- Use **A−** and **A+** at the top center of the reading screen to adjust the text. Each change also reaches the learner display. The app remembers separate sizes for passages and individual words.
+- Home and Settings use the illustrated blue-and-gold school theme. The reading screen has a smaller header for the current reader, next reader, time, and correct words.
+- Open **Settings → Check for Updates → Update & restart** to update your installed Windows app. Your saved readings and student progress carry over.

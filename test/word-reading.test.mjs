@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { markNextWord, undoLastWord, readingTasks, metrics, comparable, validateBackup } from '../web/core.js';
+import { markNextWord, undoLastWord, readingTasks, metrics, comparable, validateBackup, readingSize } from '../web/core.js';
 import { initialData } from '../web/data.js';
 import { buildStudentReport, renderPdf, renderWord, renderExcel } from '../web/reports.js';
 import pdfMake from 'pdfmake/build/pdfmake.js';
@@ -19,6 +19,21 @@ function completeFive() {
   for (const result of ['correct', 'incorrect', 'missed', 'correct', 'correct']) assert.ok(markNextWord(a, result));
   a.status = 'completed'; return a;
 }
+
+test('reading-size preferences survive restore and earlier classes keep their selected passage size', () => {
+  const db = initialData();
+  db.settings = { fontSize: 46 };
+  const old = validateBackup(db).settings;
+  assert.equal(readingSize(old, 'word'), 96);
+  assert.equal(readingSize(old, 'passage'), 46);
+  db.settings = { fontSize: 20, wordFontSize: 136 };
+  const restored = validateBackup(JSON.parse(JSON.stringify(db))).settings;
+  assert.equal(restored.fontSize, 20);
+  assert.equal(restored.wordFontSize, 136);
+  assert.equal(readingSize({ fontSize: 4 }, 'passage'), 18);
+  assert.equal(readingSize({ wordFontSize: 900 }, 'word'), 160);
+  assert.equal(readingSize({ wordFontSize: 'bad' }, 'word'), 96);
+});
 
 test('five marks finish exactly five words and retain the two types of errors at their positions', () => {
   const a = completeFive();

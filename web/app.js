@@ -1,4 +1,4 @@
-import { VERSION, uid, wordsOf, linesOf, readingQueue, markNextWord, undoLastWord, readingTasks, wordResultLabel, readingDisplay, escape as e, fmtTime, nonReading, statusText, metrics, previousComparable, comparable, comprehension, addWordError, csv, validateBackup } from './core.js';
+import { VERSION, READING_SIZES, readingSize, uid, wordsOf, linesOf, readingQueue, markNextWord, undoLastWord, readingTasks, wordResultLabel, readingDisplay, escape as e, fmtTime, nonReading, statusText, metrics, previousComparable, comparable, comprehension, addWordError, csv, validateBackup } from './core.js';
 import { buildStudentReport, downloadContent } from './reports.js';
 import { initialData, ENGLISH_LINE_LESSON } from './data.js';
 
@@ -122,16 +122,27 @@ function heading(title, subtitle = '', action = '') {
   return `<div class="page-head"><div><h1>${e(title)}</h1>${subtitle ? `<p class="subhead">${e(subtitle)}</p>` : ''}</div>${action}</div>`;
 }
 function layout(content) {
-  if (view === 'reading' && Array.isArray(db.active?.attempt.wordMarks)) {
-    root.innerHTML = '<div class="shell simple-shell focus-shell"><main>' + content + '</main></div>';
+  document.body.classList.toggle('reduce-motion', Boolean(db.settings.reducedMotion));
+  if (view === 'reading') {
+    const scored = Array.isArray(db.active?.attempt.wordMarks);
+    root.innerHTML = `<div class="shell simple-shell focus-shell">${scored ? '' : readingNav('passage', readingSize(db.settings, 'passage'))}<main class="${scored ? '' : 'app-content'}">${content}</main></div>`;
     return;
   }
-  const header = view === 'home' ? '' : `<header class="app-bar">
-    <a href="#" class="brand" data-action="nav" data-view="home" aria-label="TAGASUBAYBAY Home"><img src="./assets/icon.svg" alt=""><strong>TAGASUBAYBAY</strong></a>
-    <nav aria-label="Main menu">${btn('Home', 'nav', 'link', 'data-view="home"')}${view === 'settings' ? '' : btn(`${icon('settings')} Settings`, 'nav', 'small', 'data-view="settings"')}</nav>
+  if (view === 'home') {
+    root.innerHTML = `<div class="shell simple-shell"><main class="launch-page">${content}</main></div>`;
+    return;
+  }
+  const tabs = [['home','Home','home'],['lessons','Reading','book'],['learners','Students','users'],['reports','Progress','chart'],['settings','Settings','settings']];
+  const section = view === 'profile' ? 'learners' : view;
+  const header = `<header class="app-bar school-header">
+    <a href="#" class="brand school-brand" data-action="nav" data-view="home" aria-label="TAGASUBAYBAY Home">
+      <img src="./assets/book-crest.webp" alt=""><span class="brand-name">TAGASUBAYBAY</span><span class="brand-ribbon">English &amp; Filipino Reading Tracker</span>
+    </a>
+    <nav aria-label="Main menu">${tabs.map(([key, label, symbol]) =>
+      btn(`${icon(symbol)} <span>${label}</span>`, 'nav', 'school-tab', `data-view="${key}"${section === key ? ' aria-current="page"' : ''}`)
+    ).join('')}</nav>
   </header>`;
-  root.innerHTML = `<div class="shell simple-shell">${header}<main class="${view === 'home' ? 'launch-page' : 'app-content'}">${content}</main></div>`;
-  document.body.classList.toggle('reduce-motion', Boolean(db.settings.reducedMotion));
+  root.innerHTML = `<div class="shell simple-shell school-shell">${header}<main class="app-content school-panel">${content}</main></div>`;
 }
 function render() {
   if (isProjector) return;
@@ -161,18 +172,18 @@ function resumeBanner() {
 function dashboard() {
   const c = activeClass(), paused = db.pausedSessions;
   return `<section class="launch-card">
-    <img class="launch-logo" src="./assets/icon.svg" width="76" height="76" alt="">
-    <h1>TAGASUBAYBAY</h1><p class="launch-description">English &amp; Filipino reading tracker</p>
-    <p class="launch-class">${e(c?.name || db.school || 'My class')}</p>
+    <div class="launch-brand"><img class="launch-logo" src="./assets/book-crest.webp" alt="">
+      <h1>TAGASUBAYBAY</h1><p class="launch-description">English &amp; Filipino Reading Tracker</p></div>
+    <p class="launch-class"><span>${e(c?.name || db.school || 'My class')}</span></p>
+    ${paused.length ? `<div class="saved-reading">${paused.length === 1
+      ? `<p>Saved reading · <strong>${e(paused[0].attempt.studentName)}</strong> · ${e(paused[0].attempt.lessonTitle)}</p>`
+      : `<label for="pausedSession">Saved readings</label><select id="pausedSession">${paused.map(s => `<option value="${e(s.attempt.id)}">${e(s.attempt.studentName)} · ${e(s.attempt.lessonTitle)} · Turn ${s.index + 1} · ${e(dateLabel(s.attempt.date))}</option>`).join('')}</select>`}</div>` : ''}
     <div class="launch-actions">
-      ${btn(`${icon('play')} ${paused.length ? 'Start new reading' : 'Start'}`, 'setup', 'primary large')}
+      ${btn(`${icon('play')} ${paused.length ? 'Continue reading' : 'Start'}`, paused.length ? 'resume' : 'setup', 'primary large')}
       ${btn(`${icon('settings')} Settings`, 'nav', 'large', 'data-view="settings"')}
     </div>
-    ${paused.length ? `<div class="saved-reading">${paused.length === 1
-      ? `<p><strong>${e(paused[0].attempt.studentName)}</strong> · ${e(paused[0].attempt.lessonTitle)}</p>`
-      : `<label for="pausedSession">Saved readings</label><select id="pausedSession">${paused.map(s => `<option value="${e(s.attempt.id)}">${e(s.attempt.studentName)} · ${e(s.attempt.lessonTitle)} · Turn ${s.index + 1} · ${e(dateLabel(s.attempt.date))}</option>`).join('')}</select>`}
-      ${btn('Continue reading', 'resume', 'soft')}</div>` : ''}
-    ${btn(`${icon('chart')} Student Progress`, 'nav', 'link progress-link', 'data-view="learners"')}
+    <div class="launch-secondary">${btn(`${icon('chart')} Student Progress`, 'nav', 'progress-link', 'data-view="learners"')}
+      ${paused.length ? btn(`${icon('plus')} Start new reading`, 'setup', 'new-reading-link') : ''}</div>
   </section>`;
 }
 function learnersPage() {
@@ -285,38 +296,44 @@ function reportsPage() {
   return `${heading('Mga Resulta', 'Mga tala para sa pagtuturo, intervention, at progress monitoring.', `<div class="row">${btn(`${icon('print')} I-print`, 'print')}${btn(`${icon('download')} Export CSV`, 'export-csv', 'primary')}</div>`)}<div class="toolbar"><select id="classSelect" aria-label="Klase">${db.classes.map(x => `<option value="${e(x.id)}"${x.id === c?.id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select><select id="reportLanguage" aria-label="Wika ng resulta">${languageOptions(reportLanguage)}</select><select id="reportMode" aria-label="Mode"><option value="">Practice at assessment</option><option value="assessment"${reportMode === 'assessment' ? ' selected' : ''}>Assessment</option><option value="practice"${reportMode === 'practice' ? ' selected' : ''}>Practice</option></select><select id="reportPeriod" aria-label="Assessment period"><option value="">Lahat ng period</option>${['BoSY', 'MoSY', 'EoSY', 'Monitoring'].map(x => `<option${reportPeriod === x ? ' selected' : ''}>${x}</option>`).join('')}</select><select id="reportLesson" aria-label="Babasahin"><option value="">Lahat ng babasahin</option>${db.lessons.filter(l => l.language === reportLanguage).map(l => `<option value="${e(l.id)}"${l.id === reportLesson ? ' selected' : ''}>${e(l.title)}</option>`).join('')}</select><select id="reportStudent" aria-label="Mag-aaral"><option value="">Lahat ng mag-aaral</option>${(c?.students || []).map(s => `<option value="${e(s.id)}"${s.id === reportStudent ? ' selected' : ''}>${e(s.name)}</option>`).join('')}</select></div>
   <div class="stats">${stat(assessed, 'May reading record', 'Sa napiling filters', 'users')}${stat(read.length, 'Reading attempts', reportLanguage, 'book', 'blue')}${stat(attempts.filter(a => a.status === 'unfinished').length, 'Hindi natapos', 'May reading attempt', 'clock', 'gold')}${stat(attempts.filter(a => nonReading(a.status)).length, 'Walang reading attempt', 'Absent / hindi pa nasuri', 'flag', 'peach')}</div><section class="card"><div class="card-head"><div><h2>Class reading record</h2><p>${attempts.length} tala · ${e(reportLanguage)}</p></div>${reportLesson ? btn('Ranking sa parehong passage', 'ranking', 'small') : ''}</div>${historyTable(attempts.slice().reverse())}</section><div class="note section-gap">${icon('info')} CWPM = tamang salitang nabasa ÷ aktuwal na segundo × 60. Ang katumpakan sa nabasa at bahagdan ng buong passage na tama ay magkahiwalay sa detalye. Ihambing ang parehong wika, passage, mode, tulong, at limitasyon ng oras.</div>`;
 }
+function sizeSetting(mode, label) {
+  const {key, min, max, step} = READING_SIZES[mode], size = readingSize(db.settings, mode);
+  return `<div class="field size-setting"><label for="${key}">${label}</label><output for="${key}" id="${key}Value">${size} px</output>
+    <input type="range" id="${key}" name="${key}" min="${min}" max="${max}" step="${step}" value="${size}"></div>`;
+}
 function settingsPage() {
   const busy = desktopUpdateInProgress || restarting || updateState?.status === 'checking';
   const ready = native ? ['available', 'downloaded'].includes(updateState?.status) : Boolean(swRegistration?.waiting);
-  return `${heading('Settings')}
+  return `<div class="settings-title">${icon('settings')}<h1>Settings</h1></div>
     <div class="settings-stack">
       <section class="card update-card">
-        <div class="card-head"><div><h2>App updates</h2><p>Installed version ${e(VERSION)}</p></div>
+        <div class="settings-emblem" aria-hidden="true">💻</div>
+        <div class="card-head"><div><h2>App updates</h2><p>Installed version <strong class="version-number">${e(VERSION)}</strong></p></div>
           ${btn(ready || restarting || desktopUpdateInProgress ? 'Update &amp; restart' : `${icon('refresh')} Check for Updates`, ready ? 'apply-update' : 'check-update', 'primary', busy ? 'disabled' : '')}
         </div>
         <p class="update-status" id="updateStatus" role="status">${e(updateMessage())}</p>
       </section>
-      <section class="card"><h2>Classroom</h2><div class="settings-links">
-        ${btn(`${icon('users')} Classes & students`, 'nav', '', 'data-view="learners"')}
-        ${btn(`${icon('book')} Reading passages`, 'nav', '', 'data-view="lessons"')}
-        ${btn(`${icon('chart')} Class reports`, 'nav', '', 'data-view="reports"')}
+      <section class="card classroom-card"><h2><span aria-hidden="true">🏫</span> Classroom</h2><div class="settings-links">
+        ${btn('<span aria-hidden="true">👥</span> Classes &amp; students', 'nav', '', 'data-view="learners"')}
+        ${btn('<span aria-hidden="true">📖</span> Reading passages', 'nav', '', 'data-view="lessons"')}
+        ${btn('<span aria-hidden="true">📊</span> Class reports', 'nav', '', 'data-view="reports"')}
       </div></section>
-      <details id="displaySettings" class="card more-panel"><summary>School and reading display</summary>
+      <details id="displaySettings" class="card more-panel"><summary><span aria-hidden="true">🖥️</span> School and reading display</summary>
         <form id="settingsForm">
           <div class="field"><label for="schoolName">School</label><input id="schoolName" name="school" value="${e(db.school)}" maxlength="200"></div>
           <div class="field"><label for="teacherName">Teacher</label><input id="teacherName" name="teacher" value="${e(db.teacher)}" maxlength="150"></div>
-          <div class="field"><label for="fontSize">Reading text size</label><input type="range" id="fontSize" name="fontSize" min="24" max="64" step="2" value="${db.settings.fontSize}"></div>
+          ${sizeSetting('passage', 'Passage text size')}${sizeSetting('word', 'Single-word text size')}
 
           <label class="check-row"><input type="checkbox" name="sound"${db.settings.sound ? ' checked' : ''}> Play a sound after practice</label>
           <label class="check-row"><input type="checkbox" name="reducedMotion"${db.settings.reducedMotion ? ' checked' : ''}> Reduce animation</label>
           <button type="submit" class="btn primary section-gap">Save settings</button>
         </form>
       </details>
-      <details id="backupSettings" class="card more-panel"><summary>Backup and restore</summary>
+      <details id="backupSettings" class="card more-panel"><summary><span aria-hidden="true">🗃️</span> Backup and restore</summary>
         <p>Records stay on this device. Use a backup to move your class, passages, audio, and reading history to another device.</p>
         <div class="row">${btn('Gumawa ng Backup', 'backup')}${btn('Ibalik ang Backup', 'restore')}</div>
       </details>
-      <details id="helpSettings" class="card more-panel"><summary>Help and installation</summary>
+      <details id="helpSettings" class="card more-panel"><summary><span aria-hidden="true">📘</span> Help and installation</summary>
         <div class="row">${btn('Reading guide', 'help')}${btn('Open learner display', 'projector')}${!native ? btn('Install web app', 'install-app') : ''}</div>
       </details>
     </div>`;
@@ -434,6 +451,7 @@ function loadQueueAttempt() {
 function presentationData(active) {
   const a = active.attempt, words = wordsOf(a.text), position = a.wordMarks.length;
   return { wordMode: true, attemptId: a.id, name: a.studentName, nextName: active.queue[active.index + 1]?.studentName || '',
+    fontSize: db.settings.fontSize, wordFontSize: db.settings.wordFontSize,
     passage: a.scoring === 'passage' ? a.text : '', word: words[position] || words.at(-1) || '', position, total: words.length, correct: a.wordMarks.filter(x => x === 'correct').length,
     language: a.language, started: Boolean(a.started), running: clockAnchor != null, elapsedMs: currentMs(), limitSeconds: a.limitSeconds || 0 };
 }
@@ -451,11 +469,32 @@ function keepCurrentWordVisible() {
   const box = passage.getBoundingClientRect(), line = word.getBoundingClientRect();
   if (line.top < box.top || line.bottom > box.bottom) passage.scrollTop += line.top - box.top - box.height / 2 + line.height / 2;
 }
+function readingNav(mode, size, switchLabel) {
+  const range = READING_SIZES[mode];
+  return `<nav class="focus-nav" aria-label="Reading navigation">
+    ${btn(`${icon('home')} Home`, 'nav', 'small', 'data-view="home"')}
+    <div class="type-controls" role="group" aria-label="Reading font size">
+      ${btn('A−', 'font-down', 'type-button', `id="typeSmaller" aria-label="Decrease reading font size" title="Decrease reading font size" ${size <= range.min ? 'disabled' : ''}`)}
+      <span class="type-value"><span>Text size</span> <output id="readingSize" aria-live="polite">${size} px</output></span>
+      ${btn('A+', 'font-up', 'type-button', `id="typeLarger" aria-label="Increase reading font size" title="Increase reading font size" ${size >= range.max ? 'disabled' : ''}`)}
+    </div>
+    ${switchLabel ? btn(switchLabel, 'switch-display', 'link small') : btn('Settings', 'nav', 'link small', 'data-view="settings"')}
+  </nav>`;
+}
+function resizeReading(direction) {
+  const attempt = db.active?.attempt;
+  if (view !== 'reading' || !attempt) return;
+  const mode = Array.isArray(attempt.wordMarks) && attempt.scoring !== 'passage' ? 'word' : 'passage';
+  const range = READING_SIZES[mode];
+  db.settings[range.key] = Math.max(range.min, Math.min(range.max, readingSize(db.settings, mode) + direction * range.step));
+  persist(); render();
+}
 function focusBoard(p, teacher) {
+  const mode = p.passage ? 'passage' : 'word', size = readingSize(p, mode);
   const timerAction = p.running ? 'Pause timer' : p.started ? 'Resume timer' : 'Start timer';
   const timerStatus = p.started ? 'Paused' : 'Ready';
-  return `<section class="focus-board" aria-label="${p.passage ? 'Passage' : 'Word'} presentation">
-    ${teacher ? `<nav class="focus-nav" aria-label="Reading navigation">${btn(`${icon('home')} Home`, 'nav', 'small', 'data-view="home"')}${btn(p.passage ? 'Show one word' : 'Show passage', 'switch-display', 'link small')}</nav>` : ''}
+  return `<section class="focus-board" style="--presentation-size:${size}px" aria-label="${p.passage ? 'Passage' : 'Word'} presentation">
+    ${teacher ? readingNav(mode, size, p.passage ? 'Show one word' : 'Show passage') : ''}
     <header class="focus-head"><div class="focus-name"><span>Now reading</span><strong>${e(p.name)}</strong></div>
       <div class="focus-next"><span>Up next</span><strong>${e(p.nextName || 'Last reader')}</strong></div>
       <div class="focus-time"><span>Time</span><strong id="timerDisplay">${fmtTime(p.elapsedMs)}</strong></div>
@@ -542,8 +581,7 @@ function readingPage() {
       ${[['error','Mark errors'],['guide','Guide the reader'],['last','Last word read']].map(([tool, label]) => btn(label, 'word-tool', wordTool === tool ? 'selected' : '', `data-tool="${tool}" aria-pressed="${wordTool === tool}"`)).join('')}
       <select id="errorType" aria-label="Type of error">${[['misread','Misread word'],['omission','Skipped word'],['supplied','Teacher supplied the word']].map(([val, label]) => `<option value="${val}"${val === errorType ? ' selected' : ''}>${label}</option>`).join('')}</select></div>
       <div class="row">${btn('Self-corrected', 'self-correct', 'small')}${btn('Stopped early', 'unfinished', 'small')}${oneLine ? btn('Review result / add notes', 'review-completed', 'small') : ''}
-      ${btn('Restart this turn', 'reset-attempt', 'small')}
-      ${btn('A−', 'font-down', 'small', 'aria-label="Smaller reading text"')}${btn('A+', 'font-up', 'small', 'aria-label="Larger reading text"')}</div>
+      ${btn('Restart this turn', 'reset-attempt', 'small')}</div>
       ${a.errors.length ? `<div class="error-list"><strong>Marked errors</strong>${a.errors.map(x => `<span class="error-chip">${e(x.index == null ? 'Unspecified word' : words[x.index])}${x.corrected ? ' · self-corrected' : btn('Self-corrected', 'correct-error', 'link small', `data-id="${e(x.id)}"`)}</span>`).join('')}</div>` : ''}
       ${a.mode === 'practice' ? `<div class="row section-gap">${btn(oneLine ? 'Listen to this line' : 'Listen to model', 'listen', 'small', `data-lesson="${e(a.lessonId)}"`)}${btn('Stop audio', 'stop-audio', 'small')}${btn('Lesson audio', 'audio-manager', 'small', `data-lesson="${e(a.lessonId)}"`)}</div>` : ''}
       <p class="small muted">Space starts or pauses the timer. ↑ counts an error, → finishes the turn, and ↓ opens attendance.</p>
@@ -861,7 +899,7 @@ function broadcast() {
     data = Array.isArray(a.wordMarks) ? presentationData(active) : {
       name: a.studentName, nextName: next?.studentName || '', nextLine: active.config.pairing === 'lines' ? next?.text || '' : '',
       caption: `Turn ${active.index + 1} of ${active.queue.length} · ${a.language}`,
-      title: a.lessonTitle, text: a.text, cursor: a.cursor, time: db.settings.showProjectorTimer ? fmtTime(currentMs()) : '', language: a.language
+      title: a.lessonTitle, text: a.text, cursor: a.cursor, fontSize: db.settings.fontSize, time: db.settings.showProjectorTimer ? fmtTime(currentMs()) : '', language: a.language
     };
   }
   channel.postMessage({ type: 'reading', from: controllerId, data });
@@ -878,7 +916,7 @@ function projectorPage(data = {}) {
   projectedTurn = data.wordMode ? data : null;
   receivedAt = performance.now();
   if (projectedTurn) {
-    if (!previous || previous.attemptId !== data.attemptId || previous.position !== data.position || previous.passage !== data.passage || previous.running !== data.running || previous.started !== data.started || previous.correct !== data.correct) {
+    if (!previous || previous.attemptId !== data.attemptId || previous.position !== data.position || previous.passage !== data.passage || previous.running !== data.running || previous.started !== data.started || previous.correct !== data.correct || previous.fontSize !== data.fontSize || previous.wordFontSize !== data.wordFontSize) {
       root.innerHTML = focusBoard(data, false);
       keepCurrentWordVisible();
     }
@@ -887,10 +925,10 @@ function projectorPage(data = {}) {
   let i = 0;
   root.innerHTML = data.text ? `<main class="projector projector-simple">
     ${readerStrip(data.name, data.nextName, data.nextLine, data.caption)}
-    <div class="projector-text" lang="${data.language === 'English' ? 'en' : 'fil'}"><div>${linesOf(data.text).map(p =>
+    <div class="projector-text" style="font-size:${readingSize(data, 'passage')}px" lang="${data.language === 'English' ? 'en' : 'fil'}"><div>${linesOf(data.text).map(p =>
       `<p>${wordsOf(p).map(w => `<span class="projector-word${i++ === data.cursor ? ' current' : ''}">${e(w)}</span>`).join(' ')}</p>`).join('')}</div></div>
     <footer class="projector-label">${e(data.title)}${data.time ? ` · ${e(data.time)}` : ''}</footer></main>`
-    : '<main class="boot"><img src="./assets/icon.svg" width="72" height="72" alt=""><h1>Ready to read</h1><p>Waiting for the next reader.</p></main>';
+    : '<main class="boot"><img src="./assets/book-crest.webp" width="112" height="61" alt=""><h1>Ready to read</h1><p>Waiting for the next reader.</p></main>';
 }
 async function openProjector() {
   if (native) await native.openProjector();
@@ -1020,8 +1058,8 @@ document.addEventListener('click', async ev => {
       case 'reset-attempt':
         pauseClock(); showModal('Ulitin ang kasalukuyang attempt?', '<p class="muted">Magsisimula muli ang oras at mga marka ng hindi pa na-save na attempt. Nananatili ang mga dati nang na-save na records.</p>', `<div class="dialog-actions">${btn('Bumalik', 'close-modal')}${btn('Simulan Muli', 'confirm-reset', 'primary')}</div>`); render(); break;
       case 'confirm-reset': loadQueueAttempt(); persist(); modal.close(); view = 'reading'; render(); break;
-      case 'font-up': db.settings.fontSize = Math.min(64, db.settings.fontSize + 2); persist(); render(); break;
-      case 'font-down': db.settings.fontSize = Math.max(24, db.settings.fontSize - 2); persist(); render(); break;
+      case 'font-up': resizeReading(1); break;
+      case 'font-down': resizeReading(-1); break;
       case 'select-all-students': document.querySelectorAll('#setupStudents input').forEach(x => { x.checked = true; }); refreshSetup(); break;
       case 'attempt-details': attemptDetails(el.dataset.id); break;
       case 'student-report': reportDialog(el.dataset.student); break;
@@ -1064,11 +1102,12 @@ document.addEventListener('submit', ev => {
   }
   if (form.id === 'settingsForm') {
     const fd = new FormData(form); db.school = fd.get('school').trim(); db.teacher = fd.get('teacher').trim();
-    Object.assign(db.settings, { fontSize: Number(fd.get('fontSize')), sound: fd.has('sound'), reducedMotion: fd.has('reducedMotion') });
+    Object.assign(db.settings, { fontSize: Number(fd.get('fontSize')), wordFontSize: Number(fd.get('wordFontSize')), sound: fd.has('sound'), reducedMotion: fd.has('reducedMotion') });
     persist(); render(); toast('Naka-save ang settings.');
   }
 });
 document.addEventListener('input', ev => {
+  if (['fontSize', 'wordFontSize'].includes(ev.target.id)) document.getElementById(ev.target.id + 'Value').value = ev.target.value + ' px';
   if (ev.target.id === 'customText') refreshSetup();
   if (ev.target.id === 'learnerSearch') { search = ev.target.value; render(); }
   if (ev.target.id === 'lessonSearch') { search = ev.target.value; render(); }
@@ -1184,7 +1223,7 @@ async function boot() {
       if (!db.lessons.some(lesson => lesson.id === ENGLISH_LINE_LESSON.id)) db.lessons.push(structuredClone(ENGLISH_LINE_LESSON));
     } else db = initialData();
   } catch (err) {
-    root.innerHTML = `<div class="boot"><img src="./assets/icon.svg" width="70" height="70" alt=""><h1>Hindi mabuksan ang reading records</h1><p>${e(err.message)}</p><p class="muted">Nananatili ang dating data. Isara at buksan muli ang app; gamitin ang iyong backup kung kailangan.</p></div>`; return;
+    root.innerHTML = `<div class="boot"><img src="./assets/book-crest.webp" width="112" height="61" alt=""><h1>Hindi mabuksan ang reading records</h1><p>${e(err.message)}</p><p class="muted">Nananatili ang dating data. Isara at buksan muli ang app; gamitin ang iyong backup kung kailangan.</p></div>`; return;
   }
   render();
   if (recovered) toast('Naibalik ang huling ligtas na kopya ng iyong records. Gumawa ng bagong backup.');

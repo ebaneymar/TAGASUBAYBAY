@@ -74,7 +74,7 @@ app.whenReady().then(async () => {
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] }
   ]));
-  mainWindow = new BrowserWindow({ width: 1440, height: 940, minWidth: 760, minHeight: 650, backgroundColor: '#f4f7f8', title: 'TAGASUBAYBAY', icon: path.join(__dirname, '..', 'dist', 'assets', 'icon-512.png'), show: !smoke, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true } });
+  mainWindow = new BrowserWindow({ width: 1440, height: 940, minWidth: 760, minHeight: 650, backgroundColor: '#e6f4ff', title: 'TAGASUBAYBAY', icon: path.join(__dirname, '..', 'dist', 'assets', 'icon-512.png'), show: !smoke, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true } });
   secureWindow(mainWindow);
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
     callback(contents === mainWindow.webContents && String(details.requestingUrl || contents.getURL()).split(/[?#]/)[0] === APP_URL && permission === 'media' && details.mediaTypes?.every(t => t === 'audio'));
@@ -148,6 +148,9 @@ app.whenReady().then(async () => {
             return minutes * 60 + seconds;
           };
           const expect = (ok, message) => { if (!ok) throw new Error('Reading timer: ' + message); };
+          const pixels = selector => parseFloat(getComputedStyle(find(selector)).fontSize);
+          await find('.launch-logo').decode();
+          if (!find('.launch-logo').naturalWidth) throw new Error('The reading crest did not load offline.');
           const expectWord = (word, correct, action) => {
             expect(find('.focus-word')?.textContent === word, 'unexpected word while expecting ' + word);
             expect(find('#correctTotal')?.textContent === String(correct), 'incorrect score for ' + word);
@@ -163,6 +166,10 @@ app.whenReady().then(async () => {
           await delay();
           press('ArrowRight');
           expectWord('isa', 0, 'Start timer');
+          const initialWordSize = pixels('.focus-word');
+          find('[data-action=font-up]').click();
+          expect(pixels('.focus-word') === initialWordSize + 4, 'A+ did not enlarge the single word');
+          expectWord('isa', 0, 'Start timer');
           expect(find('#timerDisplay').textContent === '00:00.0', 'first reader started automatically');
           press(' ');
           await delay();
@@ -174,6 +181,8 @@ app.whenReady().then(async () => {
           press('ArrowRight');
           await delay();
           expectWord('dalawa', 1, 'Resume timer');
+          find('[data-action=font-down]').click();
+          expect(pixels('.focus-word') === initialWordSize, 'A− did not shrink the single word');
           expect(elapsedSeconds() === pausedTime, 'elapsed time changed during pause');
           press(' ');
           expectWord('dalawa', 1, 'Pause timer');
@@ -201,13 +210,19 @@ app.whenReady().then(async () => {
           nextForm.requestSubmit();
           expect(find('.focus-passage')?.children.length === 2, 'the full passage should show both paragraphs');
           expect(find('.focus-passage mark')?.textContent === 'May', 'the first word should be highlighted');
+          const initialPassageSize = pixels('.focus-passage');
           press(' ');
           press('ArrowRight');
+          find('[data-action=font-down]').click();
+          expect(pixels('.focus-passage') === initialPassageSize - 2, 'A− did not shrink the whole passage');
+          expect(find('#startPauseButton').textContent.includes('Pause timer'), 'resizing paused a running reader');
           expect(find('.focus-passage mark')?.textContent === 'pulang', 'scoring hid the full passage');
           find('.focus-nav [data-view=home]').click();
           find('[data-action=resume]').click();
           expect(find('.focus-passage mark')?.textContent === 'pulang' && find('#startPauseButton').textContent.includes('Resume'), 'Home lost the paused passage');
+          expect(pixels('.focus-passage') === initialPassageSize - 2, 'Home lost the saved passage size');
           find('[data-action=switch-display]').click();
+          expect(pixels('.focus-word') === initialWordSize, 'word and passage sizes must be independent');
           expectWord('pulang', 0, 'Resume timer');
           find('.focus-nav [data-view=home]').click();
           find('#pausedSession').selectedIndex = 1;
