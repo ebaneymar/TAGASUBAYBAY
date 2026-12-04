@@ -133,6 +133,10 @@ app.whenReady().then(async () => {
             key, code: key === ' ' ? 'Space' : key, repeat, cancelable: true, bubbles: true
           }));
           const delay = () => new Promise(resolve => setTimeout(resolve, 200));
+          const elapsedSeconds = () => {
+            const [minutes, seconds] = find('#timerDisplay').textContent.split(':').map(Number);
+            return minutes * 60 + seconds;
+          };
           const expect = (ok, message) => { if (!ok) throw new Error('Reading timer: ' + message); };
           const expectWord = (word, correct, action) => {
             expect(find('.focus-word')?.textContent === word, 'unexpected word while expecting ' + word);
@@ -154,13 +158,18 @@ app.whenReady().then(async () => {
           await delay();
           press('ArrowLeft');
           press(' ');
-          const pausedTime = find('#timerDisplay').textContent;
-          expect(pausedTime !== '00:00.0', 'Space did not start the timer');
+          const pausedTime = elapsedSeconds();
+          expect(pausedTime > 0, 'Space did not start the timer');
           press(' ', true);
           press('ArrowRight');
           await delay();
           expectWord('dalawa', 1, 'Resume timer');
-          expect(find('#timerDisplay').textContent === pausedTime, 'elapsed time changed during pause');
+          expect(elapsedSeconds() === pausedTime, 'elapsed time changed during pause');
+          press(' ');
+          expectWord('dalawa', 1, 'Pause timer');
+          expect(elapsedSeconds() >= pausedTime, 'resuming with Space reset the elapsed time');
+          find('#startPauseButton').click();
+          expectWord('dalawa', 1, 'Resume timer');
           find('#startPauseButton').click();
           expectWord('dalawa', 1, 'Pause timer');
           press('ArrowRight');
